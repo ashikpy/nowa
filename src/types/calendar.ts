@@ -1,0 +1,35 @@
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  location?: string;
+  description?: string;
+  calendarId?: string;
+  calendarName?: string;
+}
+
+export interface CreateEventInput {
+  title: string;
+  start: Date;
+  end: Date;
+  calendarId?: string;
+  location?: string;
+  description?: string;
+}
+
+export interface UpdateEventInput {
+  title?: string;
+  start?: Date;
+  end?: Date;
+  calendarId?: string;
+  location?: string;
+  description?: string;
+}
+
+export interface ListEventsOptions {
+  today?: boolean;
+  week?: boolean;
+  timeMin?: Date;
+  timeMax?: Date;
+}
