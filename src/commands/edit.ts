@@ -13,23 +13,33 @@ export function registerEditCommand(program: Command, calendarService: CalendarS
     .command('edit <eventId>')
     .description('Edit an existing calendar event')
     .option('--title <text>', 'New event title')
-    .option('--at <time>', 'New event date and time')
+    .option('--date <date>', 'New event date')
+    .option('--time <time>', 'New event start time')
+    .option('--at <datetime>', 'New event date and time combined')
     .option('--duration <time>', 'New event duration')
     .option('--location <place>', 'New event location')
     .option('--description <text>', 'New event description')
+    .option('--calendar <id>', 'Specify calendar ID', 'primary')
     .option('-y, --yes', 'Bypass confirmation prompt')
     .action(async (eventIdArg, options) => {
       const eventId = validateEventId(eventIdArg);
-      const existing = await calendarService.getEvent(eventId);
+      const existing = await calendarService.getEvent(eventId, options.calendar);
 
-      let updateInput: UpdateEventInput = {};
+      let updateInput: UpdateEventInput = { calendarId: options.calendar };
       let updatedTitle = existing.title;
       let updatedStart = existing.start;
       let updatedEnd = existing.end;
       let updatedLocation = existing.location;
       let updatedDescription = existing.description;
 
-      const hasFlagUpdates = options.title || options.at || options.duration || options.location !== undefined || options.description !== undefined;
+      const hasFlagUpdates =
+        options.title ||
+        options.date ||
+        options.time ||
+        options.at ||
+        options.duration ||
+        options.location !== undefined ||
+        options.description !== undefined;
 
       if (!hasFlagUpdates) {
         // Interactive edit mode
@@ -45,7 +55,8 @@ export function registerEditCommand(program: Command, calendarService: CalendarS
           start: updatedStart,
           end: updatedEnd,
           location: updatedLocation,
-          description: updatedDescription
+          description: updatedDescription,
+          calendarId: options.calendar
         };
       } else {
         if (options.title) {
@@ -56,16 +67,20 @@ export function registerEditCommand(program: Command, calendarService: CalendarS
         if (options.at) {
           updatedStart = parseDateTime(options.at, existing.start);
           updateInput.start = updatedStart;
+        } else if (options.date || options.time) {
+          const datePart = options.date || 'today';
+          const timePart = options.time || '09:00';
+          updatedStart = parseDateTime(`${datePart} ${timePart}`, existing.start);
+          updateInput.start = updatedStart;
         }
 
         if (options.duration) {
           const durMins = parseDurationMinutes(options.duration);
           updatedEnd = addMinutes(updatedStart, durMins);
           updateInput.end = updatedEnd;
-        } else if (options.at && !options.duration) {
-          // Preserve existing duration
+        } else if ((options.at || options.date || options.time) && !options.duration) {
           const existingMins = Math.round((existing.end.getTime() - existing.start.getTime()) / (1000 * 60));
-          updatedEnd = addMinutes(updatedStart, existingMins);
+          updatedEnd = addMinutes(updatedStart, existingMins > 0 ? existingMins : 60);
           updateInput.end = updatedEnd;
         }
 

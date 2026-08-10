@@ -2,7 +2,16 @@
 
 Manage Google Calendar directly from your terminal.
 
-`gcal` is a lightweight, responsive command-line client built with Node.js, TypeScript, Commander, and Inquirer.
+`gcal` is a fast, responsive command-line client built with Node.js, TypeScript, Commander, and the official Google Calendar API.
+
+## Features
+
+- 🔐 **OAuth 2.0 Authentication**: Direct & secure authentication with Google.
+- 📅 **List Today & Upcoming Events**: View `today` or `upcoming` events grouped by day.
+- ➕ **Add Events**: Flexible command flags (`--date`, `--time`, `--duration`, `--at`) or interactive prompt.
+- ✏️ **Edit & Delete Events**: Modify or remove events cleanly using event IDs.
+- 🔍 **Search**: Search across events by keyword or title.
+- 🗓️ **Calendars List**: View all available Google Calendars for your account.
 
 ## Installation
 
@@ -21,13 +30,63 @@ npm run build
 npm link
 ```
 
+## OAuth 2.0 Configuration
+
+`gcal` connects directly to your Google Calendar account using Google's official OAuth 2.0 API. 
+
+### How to Get Your Free Google OAuth Credentials (5-Minute Setup)
+
+To use `gcal`, you need a **Client ID** and **Client Secret** from Google Cloud Console. Here is how to get them step-by-step:
+
+#### Step 1: Create a Google Cloud Project
+1. Go to [console.cloud.google.com](https://console.cloud.google.com/) and sign in with your Google account.
+2. Click the project selector dropdown at the top navigation bar → click **New Project**.
+3. Name your project `gcal-cli` and click **Create**.
+
+#### Step 2: Enable the Google Calendar API
+1. In the top search bar, search for **Google Calendar API**.
+2. Click on **Google Calendar API** from the results → click the blue **ENABLE** button.
+
+#### Step 3: Configure the OAuth Consent Screen
+1. On the left sidebar, go to **APIs & Services > OAuth consent screen**.
+2. Select **External** and click **Create**.
+3. Fill in **App name** (e.g., `gcal`) and your email for **User support email** and **Developer contact info**. Click **Save and Continue**.
+4. Skip the **Scopes** page by clicking **Save and Continue**.
+5. On the **Test users** page, click **+ ADD USERS**, type your personal `@gmail.com` email address, and click **Add**. *(This grants your account permission to log in).* Click **Save and Continue**.
+
+#### Step 4: Create Desktop OAuth Credentials
+1. On the left sidebar, go to **APIs & Services > Credentials**.
+2. Click **+ CREATE CREDENTIALS** at the top → select **OAuth client ID**.
+3. Set **Application type** to **Desktop app**.
+4. Name it `gcal-desktop` and click **Create**.
+5. Copy your **Client ID** and **Client Secret**.
+
+#### Step 5: Save Credentials to `gcal`
+Save your credentials in `~/.config/gcal/config.json` on your computer:
+
+```json
+{
+  "clientId": "YOUR_CLIENT_ID.apps.googleusercontent.com",
+  "clientSecret": "YOUR_CLIENT_SECRET"
+}
+```
+
+Or set them as environment variables in your terminal:
+
+```bash
+export GCAL_CLIENT_ID="YOUR_CLIENT_ID.apps.googleusercontent.com"
+export GCAL_CLIENT_SECRET="YOUR_CLIENT_SECRET"
+```
+
 ## Authentication
 
-Before interacting with calendar events, log in to your account:
+Connect your Google account via browser-based OAuth 2.0:
 
 ```bash
 gcal login
 ```
+
+Tokens are stored securely at `~/.config/gcal/tokens.json` (`0600` permissions).
 
 To disconnect your session:
 
@@ -37,97 +96,76 @@ gcal logout
 
 ## Commands & Usage
 
-### 1. List Events
-List upcoming events chronologically grouped by day:
-
+### 1. Today's Events
 ```bash
-# List all upcoming events
-gcal list
-
-# Filter events for today only
-gcal list --today
-
-# Filter events for the next 7 days
-gcal list --week
+gcal today
 ```
 
-### 2. Add Event
-Create a new calendar event interactively or with quick-add flags:
-
+### 2. Upcoming Events
 ```bash
+gcal upcoming
+gcal upcoming --days 14
+```
+
+### 3. Add Event
+```bash
+# Using --date, --time, and --duration flags
+gcal add "Team Meeting" --date 2026-08-10 --time 10:00 --duration 1h
+
+# Using --at natural language string
+gcal add "Project Sync" --at "tomorrow 3pm" --duration 1.5h
+
 # Interactive mode
 gcal add
 
-# Quick-add mode
-gcal add "Project Meeting" --at "tomorrow 3pm" --duration 1h
-
-# Specify optional location and description
-gcal add "Team Sync" --at "Friday 10:30am" --location "Conference Room A" --description "Q3 sync"
-
-# Bypass confirmation prompt (script friendly)
-gcal add "Weekly Review" --at "Monday 9am" --yes
+# Bypass confirmation prompt (-y / --yes)
+gcal add "Weekly Standup" --date tomorrow --time 09:00 -y
 ```
 
-### 3. Edit Event
-Update an existing event's details by ID:
-
+### 4. Edit Event
 ```bash
-# Interactive edit mode
-gcal edit EVENT_ID
+# Edit using flags
+gcal edit <event-id> --title "Updated Standup" --time 09:30 --yes
 
-# Flag-based edit mode
-gcal edit EVENT_ID --at "Friday 4pm" --location "Online" --yes
+# Interactive edit
+gcal edit <event-id>
 ```
 
-### 4. Delete Event
-Delete a calendar event safely with confirmation:
-
+### 5. Delete Event
 ```bash
-# Interactive confirmation
-gcal delete EVENT_ID
-
-# Skip confirmation prompt for automation
-gcal delete EVENT_ID --yes
+gcal delete <event-id>
+gcal delete <event-id> --yes
 ```
 
-### 5. Search Events
-Search calendar events by keyword, location, or description:
-
+### 6. Search Events
 ```bash
-gcal search "project"
+gcal search "meeting"
 ```
 
-## Global Options
-
-- `--verbose`: Output technical stack traces for troubleshooting/debug mode.
-- `-h, --help`: Display command usage help.
-- `-V, --version`: Display current `gcal` CLI version.
-
-## Natural Date & Time Inputs
-
-`gcal` supports simple, natural date & time inputs:
-
-- `today`, `tomorrow`, `Friday`
-- `today 3pm`, `tomorrow 10:30am`, `Friday 14:30`
-- Standard formats: `2026-08-15 14:30`
-- Duration strings: `30m`, `1h`, `1.5h`, `90 minutes`
-
-## Development
-
-Build TypeScript:
-
+### 7. List Calendars
 ```bash
-npm run build
-```
-
-Run CLI locally during development:
-
-```bash
-npm start -- list
-# or
-npx tsx src/index.ts list
+gcal calendars
 ```
 
 ## Architecture
 
-`gcal` separates the CLI / UX layer from calendar backend services. The CLI interacts strictly with the `CalendarService` interface abstraction, isolating CLI parsing and user interface components from specific Google API communication implementations.
+```text
+CLI commands (Commander)
+     ↓
+Calendar Service (GoogleCalendarService)
+     ↓
+Google Client (GoogleCalendarClient & GoogleAuthManager)
+     ↓
+Google Calendar API v3
+```
+
+- `src/commands/`: CLI command definitions (`today`, `upcoming`, `add`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
+- `src/google/`: Google OAuth 2.0 authorization manager and API v3 client wrapper.
+- `src/services/`: Modular `CalendarService` interface and `GoogleCalendarService` implementation.
+- `src/ui/`: Terminal formatters, color outputs, error handlers, and interactive prompts.
+- `src/utils/`: Natural date parsing and duration utilities.
+
+## Contributing
+
+We welcome contributions of all kinds! Whether you are an experienced developer or writing your very first open-source pull request, check out our beginner-friendly [Contributing Guide](CONTRIBUTING.md) to get started step-by-step.
+

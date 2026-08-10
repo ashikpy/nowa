@@ -10,10 +10,11 @@ export function registerDeleteCommand(program: Command, calendarService: Calenda
   program
     .command('delete <eventId>')
     .description('Delete a calendar event')
+    .option('--calendar <id>', 'Specify calendar ID', 'primary')
     .option('-y, --yes', 'Skip confirmation dialog')
     .action(async (eventIdArg, options) => {
       const eventId = validateEventId(eventIdArg);
-      const existing = await calendarService.getEvent(eventId);
+      const existing = await calendarService.getEvent(eventId, options.calendar);
 
       output.plain(`\n${chalk.bold('Delete Event')}\n`);
       output.plain(chalk.bold(existing.title));
@@ -30,7 +31,7 @@ export function registerDeleteCommand(program: Command, calendarService: Calenda
         }
       }
 
-      await calendarService.deleteEvent(eventId);
+      await calendarService.deleteEvent(eventId, options.calendar);
       output.success('Event deleted.');
     });
 }

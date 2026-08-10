@@ -6,19 +6,24 @@ export function registerLoginCommand(program: Command, calendarService: Calendar
   program
     .command('login')
     .description('Connect to your Google Calendar account')
-    .action(async () => {
-      const isAuth = await calendarService.isAuthenticated();
-      if (isAuth) {
-        output.info('You are already connected to Google Calendar.');
-        return;
+    .option('-f, --force', 'Force re-authentication and overwrite existing login session')
+    .action(async (options) => {
+      if (!options.force) {
+        const isAuth = await calendarService.isAuthenticated();
+        if (isAuth) {
+          output.info('Existing session found. Re-authenticating to update credentials...');
+        }
       }
+
+      // Always clear existing tokens on login attempt
+      await calendarService.logout().catch(() => {});
 
       output.plain('Connecting to Google Calendar...');
       try {
         await calendarService.login();
         output.success('Google Calendar connected successfully.');
-      } catch (error) {
-        output.error('Unable to connect to Google Calendar.\n\nPlease try again.');
+      } catch (error: any) {
+        output.error(`Unable to connect to Google Calendar: ${error?.message || error}\n\nPlease try again.`);
       }
     });
 }

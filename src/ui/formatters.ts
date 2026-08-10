@@ -1,15 +1,15 @@
 import chalk from 'chalk';
-import { CalendarEvent } from '../types/calendar.js';
+import { CalendarEvent, CalendarInfo } from '../types/calendar.js';
 import { formatDuration, formatHeaderDate, formatShortDateTime, formatTime } from '../utils/dates.js';
 
 export function formatEventList(events: CalendarEvent[], title = 'Upcoming Events'): string {
   if (events.length === 0) {
-    return `${chalk.cyan('ℹ')} No upcoming events.\n\nCreate one with:\n\n  ${chalk.green('gcal add')}`;
+    return `${chalk.cyan('ℹ')} No events found.\n\nCreate one with:\n\n  ${chalk.green('gcal add "Meeting Title"')}`;
   }
 
   const lines: string[] = [];
   lines.push(chalk.bold(title));
-  lines.push(chalk.dim('─'.repeat(40)));
+  lines.push(chalk.dim('─'.repeat(45)));
   lines.push('');
 
   // Group events by day header
@@ -34,8 +34,9 @@ export function formatEventList(events: CalendarEvent[], title = 'Upcoming Event
     for (const event of groupEvents) {
       const timeStr = formatTime(event.start);
       const durationStr = formatDuration(event.start, event.end);
+      const idBadge = chalk.dim(`(id: ${event.id})`);
 
-      lines.push(`${chalk.cyan(timeStr.padEnd(10))} ${chalk.bold(event.title)}`);
+      lines.push(`${chalk.cyan(timeStr.padEnd(10))} ${chalk.bold(event.title)} ${idBadge}`);
       lines.push(`${' '.repeat(11)}${chalk.dim(durationStr)}`);
       if (event.location) {
         lines.push(`${' '.repeat(11)}${chalk.dim('📍 ' + event.location)}`);
@@ -44,8 +45,35 @@ export function formatEventList(events: CalendarEvent[], title = 'Upcoming Event
     }
   }
 
-  lines.push(chalk.dim('─'.repeat(40)));
+  lines.push(chalk.dim('─'.repeat(45)));
   const countStr = events.length === 1 ? '1 event' : `${events.length} events`;
+  lines.push(chalk.dim(countStr));
+
+  return lines.join('\n');
+}
+
+export function formatCalendarList(calendars: CalendarInfo[]): string {
+  if (calendars.length === 0) {
+    return `${chalk.cyan('ℹ')} No calendars available.`;
+  }
+
+  const lines: string[] = [];
+  lines.push(chalk.bold('Your Google Calendars'));
+  lines.push(chalk.dim('─'.repeat(45)));
+  lines.push('');
+
+  for (const cal of calendars) {
+    const primaryBadge = cal.primary ? chalk.green(' [Primary]') : '';
+    lines.push(`${chalk.cyan('•')} ${chalk.bold(cal.summary)}${primaryBadge}`);
+    lines.push(`  ${chalk.dim(`ID: ${cal.id}`)}`);
+    if (cal.timeZone) {
+      lines.push(`  ${chalk.dim(`Time Zone: ${cal.timeZone}`)}`);
+    }
+    lines.push('');
+  }
+
+  lines.push(chalk.dim('─'.repeat(45)));
+  const countStr = calendars.length === 1 ? '1 calendar' : `${calendars.length} calendars`;
   lines.push(chalk.dim(countStr));
 
   return lines.join('\n');
@@ -77,7 +105,7 @@ export function formatSearchResults(events: CalendarEvent[], query: string): str
   lines.push('');
 
   events.forEach((event, index) => {
-    lines.push(`${chalk.cyan(`${index + 1}.`)} ${chalk.bold(event.title)}`);
+    lines.push(`${chalk.cyan(`${index + 1}.`)} ${chalk.bold(event.title)} ${chalk.dim(`(id: ${event.id})`)}`);
     lines.push(`   ${chalk.dim(formatShortDateTime(event.start))}`);
     if (event.location) {
       lines.push(`   ${chalk.dim('📍 ' + event.location)}`);

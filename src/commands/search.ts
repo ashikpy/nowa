@@ -8,12 +8,13 @@ export function registerSearchCommand(program: Command, calendarService: Calenda
   program
     .command('search <query>')
     .description('Search calendar events by keyword')
-    .action(async (query: string) => {
+    .option('--calendar <id>', 'Specify calendar ID', 'primary')
+    .action(async (query: string, options) => {
       if (!query || !query.trim()) {
-        throw new ValidationError('Please provide a search term.', 'Example: gcal search "project"');
+        throw new ValidationError('Please provide a search term.', 'Example: gcal search "meeting"');
       }
 
-      const results = await calendarService.searchEvents(query.trim());
+      const results = await calendarService.searchEvents(query.trim(), options.calendar);
       output.plain(formatSearchResults(results, query.trim()));
     });
 }

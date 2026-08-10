@@ -11,9 +11,11 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
   program
     .command('add [title]')
     .description('Create a calendar event')
-    .option('--at <time>', 'Event date and time (e.g. "tomorrow 3pm", "Friday 10:30am")')
-    .option('--duration <time>', 'Event duration (e.g. "1h", "30m")', '1h')
-    .option('--calendar <name>', 'Calendar to use')
+    .option('--date <date>', 'Event date (e.g. 2026-08-10, "today", "tomorrow", "Friday")')
+    .option('--time <time>', 'Event start time (e.g. 10:00, 10:30am, 14:00)')
+    .option('--at <datetime>', 'Event date and time combined (e.g. "tomorrow 3pm", "Friday 10:30am")')
+    .option('--duration <time>', 'Event duration (e.g. "1h", "30m", "1.5h")', '1h')
+    .option('--calendar <id>', 'Calendar ID or name', 'primary')
     .option('--location <place>', 'Event location')
     .option('--description <text>', 'Event description')
     .option('-y, --yes', 'Bypass confirmation prompt')
@@ -24,8 +26,10 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
       let location: string | undefined = options.location;
       let description: string | undefined = options.description;
 
-      if (!titleArg && !options.at) {
-        // Full interactive mode
+      const hasExplicitDateOrTime = options.date || options.time || options.at;
+
+      if (!titleArg && !hasExplicitDateOrTime) {
+        // Full interactive prompt mode
         const result = await promptCreateEvent(titleArg);
         title = result.title;
         start = result.start;
@@ -33,14 +37,23 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
         location = result.location;
         description = result.description;
       } else {
-        // Quick add / Flag mode
         title = validateTitle(titleArg || 'New Event');
-        start = parseDateTime(options.at || 'today 9:00 AM');
+
+        let dateTimeStr = 'today 09:00';
+        if (options.at) {
+          dateTimeStr = options.at;
+        } else if (options.date || options.time) {
+          const datePart = options.date || 'today';
+          const timePart = options.time || '09:00';
+          dateTimeStr = `${datePart} ${timePart}`;
+        }
+
+        start = parseDateTime(dateTimeStr);
         const durationMinutes = parseDurationMinutes(options.duration);
         end = addMinutes(start, durationMinutes);
       }
 
-      // Show confirmation preview
+      // Show preview
       output.plain(`\n${chalk.bold('Create Event')}\n`);
       output.plain(chalk.bold(title));
       output.plain(`${formatHeaderDate(start)} · ${formatTime(start)}`);
@@ -69,7 +82,7 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
       output.plain('');
       output.success('Event created');
       output.plain('');
-      output.plain(chalk.bold(created.title));
+      output.plain(`${chalk.bold(created.title)} ${chalk.dim(`(id: ${created.id})`)}`);
       output.plain(`${formatHeaderDate(created.start)} · ${formatTime(created.start)}`);
     });
 }

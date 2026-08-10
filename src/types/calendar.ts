@@ -9,6 +9,15 @@ export interface CalendarEvent {
   calendarName?: string;
 }
 
+export interface CalendarInfo {
+  id: string;
+  summary: string;
+  description?: string;
+  primary?: boolean;
+  timeZone?: string;
+  backgroundColor?: string;
+}
+
 export interface CreateEventInput {
   title: string;
   start: Date;
@@ -32,4 +41,5 @@ export interface ListEventsOptions {
   week?: boolean;
   timeMin?: Date;
   timeMax?: Date;
+  calendarId?: string;
 }

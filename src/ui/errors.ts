@@ -21,9 +21,15 @@ export function handleError(error: unknown, verbose = false): void {
   const err = error as Error;
   const msg = err?.message || String(error);
 
-  if (msg.includes('401') || msg.toLowerCase().includes('unauthorized') || msg.toLowerCase().includes('invalid credentials')) {
-    console.error(`\n${symbols.error} ${chalk.red('Your Google Calendar session has expired.')}`);
-    console.error(`\n${chalk.dim('Run:\n\n  gcal login')}`);
+  if (
+    msg.includes('401') ||
+    msg.toLowerCase().includes('unauthorized') ||
+    msg.toLowerCase().includes('invalid credentials') ||
+    msg.toLowerCase().includes('invalid_client') ||
+    msg.toLowerCase().includes('invalid_grant')
+  ) {
+    console.error(`\n${symbols.error} ${chalk.red('Your Google Calendar authentication session is invalid or expired.')}`);
+    console.error(`\n${chalk.dim('Please re-authenticate by running:\n\n  gcal login')}`);
   } else if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
     console.error(`\n${symbols.error} ${chalk.red('The requested event or calendar was not found.')}`);
     console.error(`\n${chalk.dim('Run:\n\n  gcal list')}`);

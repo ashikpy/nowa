@@ -1,0 +1,212 @@
+import { google } from 'googleapis';
+import type { OAuth2Client, Credentials } from 'google-auth-library';
+import * as http from 'node:http';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import * as os from 'node:os';
+import open from 'open';
+import { output } from '../ui/output.js';
+import { AuthenticationError, CLIError } from '../utils/errors.js';
+
+const SCOPES = ['https://www.googleapis.com/auth/calendar'];
+
+export interface AuthConfig {
+  clientId?: string;
+  clientSecret?: string;
+  configDir?: string;
+}
+
+export class GoogleAuthManager {
+  private configDir: string;
+  private tokenPath: string;
+  private configPath: string;
+  private oauth2Client: OAuth2Client | null = null;
+
+  constructor(config?: AuthConfig) {
+    this.configDir = config?.configDir || path.join(os.homedir(), '.config', 'gcal');
+    this.tokenPath = path.join(this.configDir, 'tokens.json');
+    this.configPath = path.join(this.configDir, 'config.json');
+  }
+
+  public async getCredentialsConfig(): Promise<{ clientId: string; clientSecret: string }> {
+    // 1. Config file ~/.config/gcal/config.json
+    try {
+      const data = await fs.readFile(this.configPath, 'utf-8');
+      const parsed = JSON.parse(data);
+      if (
+        parsed.clientId &&
+        parsed.clientSecret &&
+        !parsed.clientId.includes('your-client-id')
+      ) {
+        return { clientId: parsed.clientId, clientSecret: parsed.clientSecret };
+      }
+    } catch {
+      // Ignore if file doesn't exist
+    }
+
+    // 2. Environment variables (ignoring template/placeholder strings)
+    const envClientId = process.env.GCAL_CLIENT_ID;
+    const envClientSecret = process.env.GCAL_CLIENT_SECRET;
+
+    if (
+      envClientId &&
+      envClientSecret &&
+      !envClientId.includes('your-client-id') &&
+      !envClientSecret.includes('your-client-secret')
+    ) {
+      return {
+        clientId: envClientId,
+        clientSecret: envClientSecret
+      };
+    }
+
+    // 3. If credentials are missing, raise helpful configuration error
+    throw new CLIError(
+      'Google OAuth credentials are not configured.',
+      'Please save your Google Client ID & Secret in ~/.config/gcal/config.json\nor export GCAL_CLIENT_ID and GCAL_CLIENT_SECRET.\n\nSee README.md for step-by-step setup instructions.'
+    );
+  }
+
+  public async getOAuth2Client(): Promise<OAuth2Client> {
+    if (this.oauth2Client) {
+      return this.oauth2Client;
+    }
+
+    const { clientId, clientSecret } = await this.getCredentialsConfig();
+    const client = new google.auth.OAuth2(clientId, clientSecret, 'http://localhost:3000/oauth2callback');
+
+    const tokens = await this.loadTokens();
+    if (tokens) {
+      client.setCredentials(tokens);
+      client.on('tokens', (newTokens) => {
+        const merged = { ...tokens, ...newTokens };
+        this.saveTokens(merged).catch((err) => {
+          output.warning(`Failed to save refreshed tokens: ${err.message}`);
+        });
+      });
+    }
+
+    this.oauth2Client = client;
+    return client;
+  }
+
+  public async isAuthenticated(): Promise<boolean> {
+    const tokens = await this.loadTokens();
+    return !!(tokens && (tokens.access_token || tokens.refresh_token));
+  }
+
+  public async login(): Promise<Credentials> {
+    const { clientId, clientSecret } = await this.getCredentialsConfig();
+
+    return new Promise((resolve, reject) => {
+      const server = http.createServer(async (req, res) => {
+        try {
+          if (!req.url?.startsWith('/oauth2callback')) {
+            res.writeHead(404);
+            res.end('Not Found');
+            return;
+          }
+
+          const urlObj = new URL(req.url, 'http://localhost:3000');
+          const code = urlObj.searchParams.get('code');
+          const error = urlObj.searchParams.get('error');
+
+          if (error) {
+            res.writeHead(400, { 'Content-Type': 'text/html' });
+            res.end(`<h1>Authentication Failed</h1><p>Error: ${error}</p>`);
+            server.close();
+            reject(new AuthenticationError(`OAuth login error: ${error}`));
+            return;
+          }
+
+          if (!code) {
+            res.writeHead(400, { 'Content-Type': 'text/html' });
+            res.end('<h1>Authentication Failed</h1><p>Missing authorization code.</p>');
+            server.close();
+            reject(new AuthenticationError('Authorization code was missing in callback'));
+            return;
+          }
+
+          const port = (server.address() as any)?.port || 3000;
+          const redirectUri = `http://localhost:${port}/oauth2callback`;
+          const client = new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+
+          const { tokens } = await client.getToken(code);
+          await this.saveTokens(tokens);
+          client.setCredentials(tokens);
+          this.oauth2Client = client;
+
+          res.writeHead(200, { 'Content-Type': 'text/html' });
+          res.end(`
+            <!DOCTYPE html>
+            <html>
+              <head><title>gcal Authentication</title></head>
+              <body style="font-family: system-ui, -apple-system, sans-serif; text-align: center; padding-top: 60px; background: #0f172a; color: #f8fafc;">
+                <h1 style="color: #38bdf8; font-size: 2rem;">Authentication Successful!</h1>
+                <p style="font-size: 1.1rem; color: #cbd5e1;">Google Calendar is now connected to <code>gcal</code> CLI.</p>
+                <p style="color: #94a3b8;">You can close this tab and return to your terminal.</p>
+              </body>
+            </html>
+          `);
+
+          server.close();
+          resolve(tokens);
+        } catch (err: any) {
+          res.writeHead(500, { 'Content-Type': 'text/html' });
+          res.end(`<h1>Authentication Error</h1><p>${err?.message || err}</p>`);
+          server.close();
+          reject(err);
+        }
+      });
+
+      server.listen(0, async () => {
+        const address = server.address();
+        const port = typeof address === 'object' && address ? address.port : 3000;
+        const redirectUri = `http://localhost:${port}/oauth2callback`;
+
+        const client = new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+        const authUrl = client.generateAuthUrl({
+          access_type: 'offline',
+          scope: SCOPES,
+          prompt: 'consent'
+        });
+
+        output.info('Opening browser for Google Authentication...');
+        output.plain(`If your browser does not open automatically, visit this URL:\n${authUrl}\n`);
+
+        try {
+          await open(authUrl);
+        } catch {
+          // If open fails, user can follow terminal link
+        }
+      });
+
+      server.on('error', (err) => {
+        reject(err);
+      });
+    });
+  }
+
+  public async logout(): Promise<void> {
+    try {
+      await fs.unlink(this.tokenPath);
+    } catch {
+      // Ignore if file doesn't exist
+    }
+    this.oauth2Client = null;
+  }
+
+  private async loadTokens(): Promise<Credentials | null> {
+    try {
+      const data = await fs.readFile(this.tokenPath, 'utf-8');
+      return JSON.parse(data) as Credentials;
+    } catch {
+      return null;
+    }
+  }
+
+  private async saveTokens(tokens: Credentials): Promise<void> {
+    await fs.mkdir(this.configDir, { recursive: true });
+    await fs.writeFile(this.tokenPath, JSON.stringify(tokens, null, 2), { mode: 0o600 });
+  }
+}
