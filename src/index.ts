@@ -13,18 +13,27 @@ import { registerEditCommand } from './commands/edit.js';
 import { registerDeleteCommand } from './commands/delete.js';
 import { registerSearchCommand } from './commands/search.js';
 import { registerCalendarsCommand } from './commands/calendars.js';
+import { registerAiCommand, handleAiEventCreation } from './commands/ai.js';
 import { handleError } from './ui/errors.js';
 
 export function createCLIProgram(calendarService?: CalendarService): Command {
   const program = new Command();
+  const service = calendarService || new GoogleCalendarService();
 
   program
     .name('gcal')
     .description('Manage Google Calendar from your terminal')
     .version('1.0.0')
-    .option('--verbose', 'Enable detailed error output and stack traces');
-
-  const service = calendarService || new GoogleCalendarService();
+    .option('--verbose', 'Enable detailed error output and stack traces')
+    .option('--ai <prompt>', 'Create calendar event using natural language AI (NVIDIA NIM Llama 3.1)')
+    .option('-y, --yes', 'Bypass confirmation prompt')
+    .action(async (options) => {
+      if (options.ai) {
+        await handleAiEventCreation(options.ai, service, { yes: options.yes });
+      } else {
+        program.outputHelp();
+      }
+    });
 
   // Register CLI commands
   registerLoginCommand(program, service);
@@ -37,6 +46,7 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
   registerDeleteCommand(program, service);
   registerSearchCommand(program, service);
   registerCalendarsCommand(program, service);
+  registerAiCommand(program, service);
 
   return program;
 }

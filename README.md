@@ -6,6 +6,7 @@ Manage Google Calendar directly from your terminal.
 
 ## Features
 
+- 🤖 **AI Natural Language Event Creation**: Use `--ai` powered by NVIDIA NIM API (`meta/llama-3.1-70b-instruct`) to parse prompts like `gcal --ai "tomo 5:00pm to 10pm"`.
 - 🔐 **OAuth 2.0 Authentication**: Direct & secure authentication with Google.
 - 📅 **List Today & Upcoming Events**: View `today` or `upcoming` events grouped by day.
 - ➕ **Add Events**: Flexible command flags (`--date`, `--time`, `--duration`, `--at`) or interactive prompt.
@@ -78,6 +79,32 @@ export GCAL_CLIENT_ID="YOUR_CLIENT_ID.apps.googleusercontent.com"
 export GCAL_CLIENT_SECRET="YOUR_CLIENT_SECRET"
 ```
 
+## NVIDIA NIM API Key Configuration (`.env`)
+
+`gcal` supports AI natural language event creation powered by NVIDIA NIM (`meta/llama-3.1-70b-instruct`).
+
+### How to Get Your Free NVIDIA API Key (3-Minute Setup)
+
+1. **Sign In / Register:** Go to [build.nvidia.com](https://build.nvidia.com) and sign in with your NVIDIA account.
+2. **Generate Key:** Navigate to [build.nvidia.com/settings/api-keys](https://build.nvidia.com/settings/api-keys) (or view model `meta/llama-3.1-70b-instruct` in API catalog) and click **Get API Key** / **Generate API Key**.
+3. **Copy Key:** Copy your key starting with `nvapi-`.
+
+### Setting Up `.env`
+
+Copy `.env.example` to `.env` in the repository root:
+
+```bash
+cp .env.example .env
+```
+
+Add your API key inside `.env`:
+
+```env
+NVIDIA_API_KEY=nvapi-your-key-here
+```
+
+You can also set `NVIDIA_API_KEY` as an environment variable or save `"nvidiaApiKey"` inside `~/.config/gcal/config.json`.
+
 ## Authentication
 
 Connect your Google account via browser-based OAuth 2.0:
@@ -120,6 +147,18 @@ gcal add
 
 # Bypass confirmation prompt (-y / --yes)
 gcal add "Weekly Standup" --date tomorrow --time 09:00 -y
+```
+
+### 4. AI Natural Language Event Creation (NVIDIA NIM)
+```bash
+# Top-level --ai option
+gcal --ai "tomo 5:00pm to 10pm"
+
+# Sub-command ai
+gcal ai "Team sync tomorrow 3pm to 4:30pm in Room 4B"
+
+# Add command with --ai flag
+gcal add --ai "Doctor appointment on Friday 10am" -y
 ```
 
 ### 4. Edit Event

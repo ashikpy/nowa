@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { CalendarService } from '../services/calendar.service.js';
+import { handleAiEventCreation } from './ai.js';
 import { output } from '../ui/output.js';
 import { promptConfirm, promptCreateEvent } from '../ui/prompts.js';
 import { parseDateTime, parseDurationMinutes, formatHeaderDate, formatTime, formatDuration } from '../utils/dates.js';
@@ -11,6 +12,7 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
   program
     .command('add [title]')
     .description('Create a calendar event')
+    .option('--ai <prompt>', 'Use AI (NVIDIA NIM Llama 3.1) to parse natural language event prompt')
     .option('--date <date>', 'Event date (e.g. 2026-08-10, "today", "tomorrow", "Friday")')
     .option('--time <time>', 'Event start time (e.g. 10:00, 10:30am, 14:00)')
     .option('--at <datetime>', 'Event date and time combined (e.g. "tomorrow 3pm", "Friday 10:30am")')
@@ -20,6 +22,12 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
     .option('--description <text>', 'Event description')
     .option('-y, --yes', 'Bypass confirmation prompt')
     .action(async (titleArg, options) => {
+      if (options.ai) {
+        const fullPrompt = titleArg ? `${titleArg} ${options.ai}` : options.ai;
+        await handleAiEventCreation(fullPrompt, calendarService, options);
+        return;
+      }
+
       let title: string;
       let start: Date;
       let end: Date;
