@@ -174,16 +174,21 @@ gcal add
 gcal add "Weekly Standup" --date tomorrow --time 09:00 -y
 ```
 
-### 4. AI Natural Language Event Creation (NVIDIA NIM)
+### 4. Natural Language Event Creation
+
+#### Instant Local Parsing (No API key required)
 ```bash
-# Top-level --ai option
-gcal --ai "tomo 5:00pm to 10pm"
+# Direct positional argument
+gcal "read book tomorrow 8pm"
 
-# Sub-command ai
-gcal ai "Team sync tomorrow 3pm to 4:30pm in Room 4B"
+# Subcommand alias
+gcal parse "Team sync tomorrow 3pm to 4:30pm in Room 4B" -y
+```
 
-# Add command with --ai flag
-gcal add --ai "Doctor appointment on Friday 10am" -y
+#### Cloud LLM AI Parsing (Powered by NVIDIA NIM Llama 3.1 70B)
+```bash
+# Top-level --ai option (requires NVIDIA API key in gcal setup)
+gcal --ai "Doctor appointment on Friday from 10am to 11:30am"
 ```
 
 ### 4. Edit Event

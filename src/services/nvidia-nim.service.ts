@@ -142,8 +142,10 @@ export class NvidiaNimService {
 
     const apiKey = await this.resolveApiKey();
     if (!apiKey) {
-      // Zero-config: no API key set, run local natural language parser immediately
-      return this.parseLocalEventInput(prompt, referenceDate);
+      throw new CLIError(
+        'NVIDIA API key is not configured for AI mode.',
+        'Run `gcal setup` to add your NVIDIA API key, or use direct local parsing:\n  gcal "read book tomorrow 8pm"'
+      );
     }
 
     try {
