@@ -33,12 +33,24 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
     .option('--verbose', 'Enable detailed error output and stack traces')
     .option('--ai <prompt>', 'Create calendar event using natural language AI (NVIDIA NIM Llama 3.1)')
     .option('--meet [email]', 'Auto-create a Google Meet event and optionally email recipient')
+    .option('--email <email>', 'Attendee email(s) to invite')
     .option('-y, --yes', 'Bypass confirmation prompt')
     .action(async (options) => {
       if (options.ai) {
-        await handleAiEventCreation(options.ai, service, { yes: options.yes, meet: options.meet });
-      } else if (options.meet !== undefined) {
-        const emailInputs = typeof options.meet === 'string' && options.meet.trim() ? [options.meet] : [];
+        await handleAiEventCreation(options.ai, service, {
+          yes: options.yes,
+          meet: options.meet,
+          email: options.email
+        });
+      } else if (options.meet !== undefined || options.email !== undefined) {
+        const emailInputs: string[] = [];
+        if (typeof options.meet === 'string' && options.meet.trim()) {
+          emailInputs.push(options.meet);
+        }
+        if (options.email) {
+          emailInputs.push(options.email);
+        }
+
         const attendees = parseEmails(emailInputs.join(','));
         const title = attendees.length > 0 ? `Google Meet with ${attendees.join(', ')}` : 'Google Meet';
         const now = new Date();

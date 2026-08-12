@@ -11,6 +11,7 @@ export function registerMeetCommand(program: Command, calendarService: CalendarS
   program
     .command('meet [target...]')
     .description('Quickly create a Google Meet event and send email invite to recipient')
+    .option('--email <emails>', 'Comma-separated attendee emails to invite')
     .option('--with <emails>', 'Comma-separated attendee emails to invite')
     .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
     .option('--date <date>', 'Event date (e.g. 2026-08-10, "today", "tomorrow", "Friday")')
@@ -33,6 +34,7 @@ export function registerMeetCommand(program: Command, calendarService: CalendarS
         }
       }
 
+      if (options.email) emailInputs.push(options.email);
       if (options.with) emailInputs.push(options.with);
       if (options.attendees) emailInputs.push(options.attendees);
 

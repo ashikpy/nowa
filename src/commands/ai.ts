@@ -10,7 +10,14 @@ import chalk from 'chalk';
 export async function handleAiEventCreation(
   promptText: string,
   calendarService: CalendarService,
-  options: { yes?: boolean; calendar?: string; meet?: string | boolean; with?: string; attendees?: string } = {}
+  options: {
+    yes?: boolean;
+    calendar?: string;
+    meet?: string | boolean;
+    with?: string;
+    attendees?: string;
+    email?: string;
+  } = {}
 ): Promise<void> {
   output.info(`Parsing with NVIDIA NIM AI (Llama 3.1 70B)...`);
 
@@ -29,8 +36,15 @@ export async function handleAiEventCreation(
     }
   }
 
+  if (options.email) emailInputs.push(options.email);
   if (options.with) emailInputs.push(options.with);
   if (options.attendees) emailInputs.push(options.attendees);
+
+  // Auto-extract any email address found directly in prompt text
+  const extractedEmails = promptText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
+  if (extractedEmails) {
+    emailInputs.push(...extractedEmails);
+  }
 
   const attendees = parseEmails(emailInputs.join(','));
   if (attendees.length > 0) {
@@ -84,6 +98,7 @@ export function registerAiCommand(program: Command, calendarService: CalendarSer
   program
     .command('ai <prompt...>')
     .description('Create calendar events using natural language AI (NVIDIA NIM Llama 3.1)')
+    .option('--email <emails>', 'Attendee email(s) to invite')
     .option('--meet [email]', 'Auto-create Google Meet link and optionally invite recipient email')
     .option('--with <emails>', 'Comma-separated attendee emails to invite')
     .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
