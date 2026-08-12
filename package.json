@@ -1,14 +1,20 @@
 {
-  "name": "gcal",
-  "version": "1.0.0",
-  "description": "Manage Google Calendar from your terminal",
+  "name": "@ashikpy/gcal",
+  "version": "1.0.1",
+  "description": "Manage Google Calendar directly from your terminal",
   "main": "dist/index.js",
   "type": "module",
   "bin": {
-    "gcal": "./dist/index.js"
+    "gcal": "dist/index.js"
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "npm run build",
+    "prepare": "npm run build",
     "start": "tsx src/index.ts",
     "gcal": "tsx src/index.ts"
   },
@@ -18,7 +24,7 @@
     "cli",
     "terminal"
   ],
-  "author": "",
+  "author": "Jessica Charlet",
   "license": "MIT",
   "dependencies": {
     "@inquirer/prompts": "^7.3.0",

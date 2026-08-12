@@ -16,6 +16,22 @@ Manage Google Calendar directly from your terminal.
 
 ## Installation
 
+### For End-Users (Global Installation)
+
+Install directly from NPM without cloning the repo:
+
+```bash
+npm install -g @ashikpy/gcal
+```
+
+Or run directly without installing:
+
+```bash
+npx @ashikpy/gcal today
+```
+
+### For Contributors (Clone & Build)
+
 ```bash
 # Clone the repository
 git clone https://github.com/jessicacharlet/gcal.git
@@ -27,7 +43,7 @@ npm install
 # Build the project
 npm run build
 
-# Link binary globally (optional)
+# Link binary globally
 npm link
 ```
 
