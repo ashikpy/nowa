@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { Command } from 'commander';
+import chalk from 'chalk';
 import { CalendarService } from './services/calendar.service.js';
 import { GoogleCalendarService } from './services/google-calendar.service.js';
 import { registerLoginCommand } from './commands/login.js';
@@ -15,12 +16,11 @@ import { registerSearchCommand } from './commands/search.js';
 import { registerCalendarsCommand } from './commands/calendars.js';
 import { registerAiCommand, handleAiEventCreation } from './commands/ai.js';
 import { registerMeetCommand } from './commands/meet.js';
+import { registerTuiCommand, startTuiSession } from './commands/tui.js';
+import { displayLogoBanner } from './ui/banner.js';
 import { handleError } from './ui/errors.js';
 import { output } from './ui/output.js';
-import { promptConfirm } from './ui/prompts.js';
-import { formatHeaderDate, formatTime } from './utils/dates.js';
 import { parseEmails } from './utils/validation.js';
-import chalk from 'chalk';
 
 export function createCLIProgram(calendarService?: CalendarService): Command {
   const program = new Command();
@@ -31,11 +31,14 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
     .description('Manage Google Calendar from your terminal')
     .version('1.0.0')
     .option('--verbose', 'Enable detailed error output and stack traces')
+    .option('--tui', 'Launch interactive oh-my-logo Terminal User Interface')
     .option('--ai <prompt>', 'Create calendar event using natural language AI (NVIDIA NIM Llama 3.1)')
     .option('--meet [email]', 'Auto-create a Google Meet event and optionally email recipient')
     .option('-y, --yes', 'Bypass confirmation prompt')
     .action(async (options) => {
-      if (options.ai) {
+      if (options.tui) {
+        await startTuiSession(service);
+      } else if (options.ai) {
         await handleAiEventCreation(options.ai, service, { yes: options.yes, meet: options.meet });
       } else if (options.meet !== undefined) {
         const emailInputs = typeof options.meet === 'string' && options.meet.trim() ? [options.meet] : [];
@@ -63,7 +66,12 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
           output.plain(`${chalk.bold('Sent To:')} ${created.attendees.join(', ')}`);
         }
       } else {
-        program.outputHelp();
+        // Default action: launch interactive TUI if stdout is interactive TTY
+        if (process.stdout.isTTY) {
+          await startTuiSession(service);
+        } else {
+          program.outputHelp();
+        }
       }
     });
 
@@ -80,6 +88,26 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
   registerSearchCommand(program, service);
   registerCalendarsCommand(program, service);
   registerAiCommand(program, service);
+  registerTuiCommand(program, service);
+
+  // Standalone logo/banner command
+  program
+    .command('banner [text]')
+    .alias('logo')
+    .description('Display giant oh-my-logo ASCII banner')
+    .option('-p, --palette <name>', 'Color palette (sunset, fire, nebula, ocean, matrix, gold, mint, etc.)', 'sunset')
+    .option('--filled', 'Use filled block logo font style', true)
+    .option('--no-filled', 'Disable filled block logo and use standard outline')
+    .option('--block-font <font>', 'Block font style (block, chrome, shade, 3d, grid, etc.)', 'block')
+    .action(async (text, options) => {
+      await displayLogoBanner({
+        text: text || 'GCAL',
+        palette: options.palette,
+        filled: options.filled,
+        blockFont: options.blockFont,
+        subtitle: 'Google Calendar Terminal'
+      });
+    });
 
   return program;
 }
