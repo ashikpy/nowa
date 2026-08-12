@@ -2,14 +2,18 @@
 
 Manage Google Calendar directly from your terminal.
 
-`gcal` is a fast, responsive command-line client built with Node.js, TypeScript, Commander, and the official Google Calendar API.
+`gcal` is a fast, responsive command-line client built with Node.js, TypeScript, Commander, `oh-my-logo` TUI, and the official Google Calendar API.
 
 ## Features
 
-- 🤖 **AI Natural Language Event Creation**: Use `--ai` powered by NVIDIA NIM API (`meta/llama-3.1-70b-instruct`) to parse prompts like `gcal --ai "tomo 5:00pm to 10pm"`.
+- 📹 **Google Meet Auto-Creation & Multi-Recipient Invites**: Auto-generate Google Meet links and send simultaneous email invitations (`--meet`, `--email "user1@gmail.com user2@gmail.com"`).
+- ⚡ **Direct Natural Language Scheduling**: Pass prompt strings directly like `gcal "make meeting at 9:00 today"` (Instant 0ms local execution via `chrono-node`).
+- 🖥️ **Interactive TUI Dashboard**: Launch an interactive terminal dashboard using `gcal tui` or `gcal --tui`.
+- 🤖 **Cloud AI Event Creation**: Use `--ai` powered by NVIDIA NIM API (`meta/llama-3.1-70b-instruct`) for neural language parsing.
+- ⚙️ **Interactive Setup & Diagnostics**: Guided setup wizard (`gcal setup`), system health check (`gcal status`), and factory reset (`gcal reset`).
 - 🔐 **OAuth 2.0 Authentication**: Direct & secure authentication with Google.
 - 📅 **List Today & Upcoming Events**: View `today` or `upcoming` events grouped by day.
-- ➕ **Add Events**: Flexible command flags (`--date`, `--time`, `--duration`, `--at`) or interactive prompt.
+- ➕ **Add & Meet Commands**: Flexible command flags (`--date`, `--time`, `--duration`, `--at`, `--email`, `--meet`) or interactive prompts.
 - ✏️ **Edit & Delete Events**: Modify or remove events cleanly using event IDs.
 - 🔍 **Search**: Search across events by keyword or title.
 - 🗓️ **Calendars List**: View all available Google Calendars for your account.
@@ -79,20 +83,19 @@ To use `gcal`, you need a **Client ID** and **Client Secret** from Google Cloud 
 5. Copy your **Client ID** and **Client Secret**.
 
 #### Step 5: Save Credentials to `gcal`
-Save your credentials in `~/.config/gcal/config.json` on your computer:
+Run the interactive setup wizard in your terminal:
+
+```bash
+gcal setup
+```
+
+Or manually save your credentials in `~/.config/gcal/config.json`:
 
 ```json
 {
   "clientId": "YOUR_CLIENT_ID.apps.googleusercontent.com",
   "clientSecret": "YOUR_CLIENT_SECRET"
 }
-```
-
-Or set them as environment variables in your terminal:
-
-```bash
-export GCAL_CLIENT_ID="YOUR_CLIENT_ID.apps.googleusercontent.com"
-export GCAL_CLIENT_SECRET="YOUR_CLIENT_SECRET"
 ```
 
 ## NVIDIA NIM API Key Configuration (`.env`)
@@ -102,7 +105,7 @@ export GCAL_CLIENT_SECRET="YOUR_CLIENT_SECRET"
 ### How to Get Your Free NVIDIA API Key (3-Minute Setup)
 
 1. **Sign In / Register:** Go to [build.nvidia.com](https://build.nvidia.com) and sign in with your NVIDIA account.
-2. **Generate Key:** Navigate to [build.nvidia.com/settings/api-keys](https://build.nvidia.com/settings/api-keys) (or view model `meta/llama-3.1-70b-instruct` in API catalog) and click **Get API Key** / **Generate API Key**.
+2. **Generate Key:** Navigate to [build.nvidia.com/settings/api-keys](https://build.nvidia.com/settings/api-keys) and click **Get API Key** / **Generate API Key**.
 3. **Copy Key:** Copy your key starting with `nvapi-`.
 
 ### Setting Up `.env`
@@ -119,7 +122,7 @@ Add your API key inside `.env`:
 NVIDIA_API_KEY=nvapi-your-key-here
 ```
 
-You can also set `NVIDIA_API_KEY` as an environment variable or save `"nvidiaApiKey"` inside `~/.config/gcal/config.json`.
+You can also save `"nvidiaApiKey"` inside `~/.config/gcal/config.json` via `gcal setup`.
 
 ## Authentication
 
@@ -139,47 +142,27 @@ gcal logout
 
 ## Commands & Usage
 
-### 1. Setup & Diagnostics
+### 1. Setup, Health & Reset
 ```bash
 # Interactive setup wizard to configure Google OAuth Client ID & Secret
 gcal setup
 
 # Check configuration health & account login status
 gcal status
+
+# Factory reset all local config & tokens
+gcal reset
 ```
 
-### 2. Today's Events
-```bash
-gcal today
-```
-
-### 2. Upcoming Events
-```bash
-gcal upcoming
-gcal upcoming --days 14
-```
-
-### 3. Add Event
-```bash
-# Using --date, --time, and --duration flags
-gcal add "Team Meeting" --date 2026-08-10 --time 10:00 --duration 1h
-
-# Using --at natural language string
-gcal add "Project Sync" --at "tomorrow 3pm" --duration 1.5h
-
-# Interactive mode
-gcal add
-
-# Bypass confirmation prompt (-y / --yes)
-gcal add "Weekly Standup" --date tomorrow --time 09:00 -y
-```
-
-### 4. Natural Language Event Creation
+### 2. Natural Language Scheduling
 
 #### Instant Local Parsing (No API key required)
 ```bash
 # Direct positional argument
 gcal "read book tomorrow 8pm"
+
+# With email recipients
+gcal "make a meet with Alex tomorrow 3pm" --email "user1@gmail.com user2@gmail.com"
 
 # Subcommand alias
 gcal parse "Team sync tomorrow 3pm to 4:30pm in Room 4B" -y
@@ -188,38 +171,73 @@ gcal parse "Team sync tomorrow 3pm to 4:30pm in Room 4B" -y
 #### Cloud LLM AI Parsing (Powered by NVIDIA NIM Llama 3.1 70B)
 ```bash
 # Top-level --ai option (requires NVIDIA API key in gcal setup)
-gcal --ai "Doctor appointment on Friday from 10am to 11:30am"
+gcal --ai "Doctor appointment on Friday from 10am to 11:30am" --email "colleague@gmail.com"
 ```
 
-### 4. Edit Event
+### 3. Google Meet Auto-Creation
+```bash
+# Using --meet flag with recipient email
+gcal --meet "jessicacharlet04@gmail.com"
+
+# Dedicated meet command
+gcal meet user@example.com "Quick Sync Call"
+```
+
+### 4. Interactive Terminal UI (TUI) Dashboard
+```bash
+# Launch interactive dashboard
+gcal tui
+
+# Or with --tui flag
+gcal --tui
+```
+
+### 5. Today's & Upcoming Events
+```bash
+# Today's timeline
+gcal today
+
+# Upcoming events
+gcal upcoming
+gcal upcoming --days 14
+```
+
+### 6. Add Event with Flags
+```bash
+# Add event with Google Meet link & multiple recipient emails
+gcal add "Team Sync" --at "tomorrow 3pm" --duration 1h --meet --email "user1@gmail.com user2@gmail.com"
+
+# Bypass confirmation prompt (-y / --yes)
+gcal add "Weekly Standup" --date tomorrow --time 09:00 -y
+```
+
+### 7. Edit & Delete Events
 ```bash
 # Edit using flags
 gcal edit <event-id> --title "Updated Standup" --time 09:30 --yes
 
-# Interactive edit
-gcal edit <event-id>
-```
-
-### 5. Delete Event
-```bash
-gcal delete <event-id>
+# Delete event
 gcal delete <event-id> --yes
 ```
 
-### 6. Search Events
+### 8. Search & List Calendars
 ```bash
+# Search events
 gcal search "meeting"
+
+# List calendars
+gcal calendars
 ```
 
-### 7. List Calendars
+### 9. Display ASCII Banner Logo
 ```bash
-gcal calendars
+gcal banner
 ```
 
 ## Architecture
 
 ```text
-CLI commands (Commander)
+CLI commands (Commander) & TUI (Inquirer / oh-my-logo)
      ↓
 Calendar Service (GoogleCalendarService)
      ↓
@@ -228,13 +246,12 @@ Google Client (GoogleCalendarClient & GoogleAuthManager)
 Google Calendar API v3
 ```
 
-- `src/commands/`: CLI command definitions (`today`, `upcoming`, `add`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
+- `src/commands/`: CLI command definitions (`setup`, `status`, `reset`, `today`, `upcoming`, `add`, `meet`, `ai`, `tui`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
 - `src/google/`: Google OAuth 2.0 authorization manager and API v3 client wrapper.
 - `src/services/`: Modular `CalendarService` interface and `GoogleCalendarService` implementation.
-- `src/ui/`: Terminal formatters, color outputs, error handlers, and interactive prompts.
-- `src/utils/`: Natural date parsing and duration utilities.
+- `src/ui/`: Terminal formatters, `oh-my-logo` banner styling, error handlers, and interactive prompts.
+- `src/utils/`: Natural date parsing, duration, and email validation utilities.
 
 ## Contributing
 
-We welcome contributions of all kinds! Whether you are an experienced developer or writing your very first open-source pull request, check out our beginner-friendly [Contributing Guide](CONTRIBUTING.md) to get started step-by-step.
-
+We welcome contributions of all kinds! Check out our beginner-friendly [Contributing Guide](CONTRIBUTING.md) to get started step-by-step.
