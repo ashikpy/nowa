@@ -14,6 +14,7 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
     .description('Create a calendar event')
     .option('--ai <prompt>', 'Use AI (NVIDIA NIM Llama 3.1) to parse natural language event prompt')
     .option('--meet [email]', 'Auto-create Google Meet link and optionally invite recipient email')
+    .option('--email <emails>', 'Comma-separated attendee emails to invite')
     .option('--with <emails>', 'Comma-separated attendee emails to invite')
     .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
     .option('--date <date>', 'Event date (e.g. 2026-08-10, "today", "tomorrow", "Friday")')
@@ -47,6 +48,7 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
         }
       }
 
+      if (options.email) emailInputs.push(options.email);
       if (options.with) emailInputs.push(options.with);
       if (options.attendees) emailInputs.push(options.attendees);
 
