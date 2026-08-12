@@ -4,12 +4,13 @@ import { NvidiaNimService } from '../services/nvidia-nim.service.js';
 import { output } from '../ui/output.js';
 import { promptConfirm } from '../ui/prompts.js';
 import { formatHeaderDate, formatTime, formatDuration } from '../utils/dates.js';
+import { parseEmails } from '../utils/validation.js';
 import chalk from 'chalk';
 
 export async function handleAiEventCreation(
   promptText: string,
   calendarService: CalendarService,
-  options: { yes?: boolean; calendar?: string } = {}
+  options: { yes?: boolean; calendar?: string; meet?: string | boolean; with?: string; attendees?: string } = {}
 ): Promise<void> {
   output.info(`Parsing with NVIDIA NIM AI (Llama 3.1 70B)...`);
 
@@ -18,11 +19,31 @@ export async function handleAiEventCreation(
 
   const { title, start, end, location, description } = parsedEvent;
 
+  let createMeetLink = false;
+  const emailInputs: string[] = [];
+
+  if (options.meet !== undefined) {
+    createMeetLink = true;
+    if (typeof options.meet === 'string' && options.meet.trim()) {
+      emailInputs.push(options.meet);
+    }
+  }
+
+  if (options.with) emailInputs.push(options.with);
+  if (options.attendees) emailInputs.push(options.attendees);
+
+  const attendees = parseEmails(emailInputs.join(','));
+  if (attendees.length > 0) {
+    createMeetLink = true;
+  }
+
   // Show preview
   output.plain(`\n${chalk.bold('AI Generated Event')}\n`);
   output.plain(chalk.bold(title));
   output.plain(`${formatHeaderDate(start)} · ${formatTime(start)}`);
   output.plain(`Duration · ${formatDuration(start, end)}`);
+  if (createMeetLink) output.plain(`Google Meet · ${chalk.cyan('Auto-generated link will be created')}`);
+  if (attendees.length > 0) output.plain(`Attendees · ${attendees.join(', ')} ${chalk.dim('(Email invite will be sent)')}`);
   if (location) output.plain(`Location · ${location}`);
   if (description) output.plain(`Description · ${description}`);
   output.plain('');
@@ -41,7 +62,9 @@ export async function handleAiEventCreation(
     end,
     calendarId: options.calendar || 'primary',
     location,
-    description
+    description,
+    createMeetLink,
+    attendees: attendees.length > 0 ? attendees : undefined
   });
 
   output.plain('');
@@ -49,12 +72,21 @@ export async function handleAiEventCreation(
   output.plain('');
   output.plain(`${chalk.bold(created.title)} ${chalk.dim(`(id: ${created.id})`)}`);
   output.plain(`${formatHeaderDate(created.start)} · ${formatTime(created.start)}`);
+  if (created.meetLink) {
+    output.plain(`Google Meet · ${chalk.cyan(created.meetLink)}`);
+  }
+  if (created.attendees && created.attendees.length > 0) {
+    output.plain(`Attendees · ${created.attendees.join(', ')} ${chalk.dim('(Email invite sent)')}`);
+  }
 }
 
 export function registerAiCommand(program: Command, calendarService: CalendarService): void {
   program
     .command('ai <prompt...>')
     .description('Create calendar events using natural language AI (NVIDIA NIM Llama 3.1)')
+    .option('--meet [email]', 'Auto-create Google Meet link and optionally invite recipient email')
+    .option('--with <emails>', 'Comma-separated attendee emails to invite')
+    .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
     .option('--calendar <id>', 'Calendar ID or name', 'primary')
     .option('-y, --yes', 'Bypass confirmation prompt')
     .action(async (promptParts, options) => {

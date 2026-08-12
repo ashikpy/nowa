@@ -38,6 +38,12 @@ export function formatEventList(events: CalendarEvent[], title = 'Upcoming Event
 
       lines.push(`${chalk.cyan(timeStr.padEnd(10))} ${chalk.bold(event.title)} ${idBadge}`);
       lines.push(`${' '.repeat(11)}${chalk.dim(durationStr)}`);
+      if (event.meetLink) {
+        lines.push(`${' '.repeat(11)}${chalk.cyan('📹 ' + event.meetLink)}`);
+      }
+      if (event.attendees && event.attendees.length > 0) {
+        lines.push(`${' '.repeat(11)}${chalk.dim('👥 ' + event.attendees.join(', '))}`);
+      }
       if (event.location) {
         lines.push(`${' '.repeat(11)}${chalk.dim('📍 ' + event.location)}`);
       }
@@ -79,12 +85,26 @@ export function formatCalendarList(calendars: CalendarInfo[]): string {
   return lines.join('\n');
 }
 
-export function formatEventSummary(event: { title: string; start: Date; end: Date; location?: string; description?: string }): string {
+export function formatEventSummary(event: {
+  title: string;
+  start: Date;
+  end: Date;
+  location?: string;
+  description?: string;
+  meetLink?: string;
+  attendees?: string[];
+}): string {
   const lines: string[] = [];
   lines.push(chalk.bold(event.title));
   lines.push(formatHeaderDate(event.start) + ' · ' + formatTime(event.start));
   lines.push(`Duration · ${formatDuration(event.start, event.end)}`);
 
+  if (event.meetLink) {
+    lines.push(`Google Meet · ${chalk.cyan(event.meetLink)}`);
+  }
+  if (event.attendees && event.attendees.length > 0) {
+    lines.push(`Attendees · ${event.attendees.join(', ')}`);
+  }
   if (event.location) {
     lines.push(`Location · ${event.location}`);
   }
@@ -107,6 +127,12 @@ export function formatSearchResults(events: CalendarEvent[], query: string): str
   events.forEach((event, index) => {
     lines.push(`${chalk.cyan(`${index + 1}.`)} ${chalk.bold(event.title)} ${chalk.dim(`(id: ${event.id})`)}`);
     lines.push(`   ${chalk.dim(formatShortDateTime(event.start))}`);
+    if (event.meetLink) {
+      lines.push(`   ${chalk.cyan('📹 ' + event.meetLink)}`);
+    }
+    if (event.attendees && event.attendees.length > 0) {
+      lines.push(`   ${chalk.dim('👥 ' + event.attendees.join(', '))}`);
+    }
     if (event.location) {
       lines.push(`   ${chalk.dim('📍 ' + event.location)}`);
     }

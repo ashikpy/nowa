@@ -7,6 +7,8 @@ export interface CalendarEvent {
   description?: string;
   calendarId?: string;
   calendarName?: string;
+  meetLink?: string;
+  attendees?: string[];
 }
 
 export interface CalendarInfo {
@@ -25,6 +27,8 @@ export interface CreateEventInput {
   calendarId?: string;
   location?: string;
   description?: string;
+  createMeetLink?: boolean;
+  attendees?: string[];
 }
 
 export interface UpdateEventInput {
@@ -34,6 +38,8 @@ export interface UpdateEventInput {
   calendarId?: string;
   location?: string;
   description?: string;
+  createMeetLink?: boolean;
+  attendees?: string[];
 }
 
 export interface ListEventsOptions {

@@ -4,7 +4,7 @@ import { handleAiEventCreation } from './ai.js';
 import { output } from '../ui/output.js';
 import { promptConfirm, promptCreateEvent } from '../ui/prompts.js';
 import { parseDateTime, parseDurationMinutes, formatHeaderDate, formatTime, formatDuration } from '../utils/dates.js';
-import { validateTitle } from '../utils/validation.js';
+import { validateTitle, parseEmails, isValidEmail } from '../utils/validation.js';
 import { addMinutes } from 'date-fns';
 import chalk from 'chalk';
 
@@ -13,6 +13,9 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
     .command('add [title]')
     .description('Create a calendar event')
     .option('--ai <prompt>', 'Use AI (NVIDIA NIM Llama 3.1) to parse natural language event prompt')
+    .option('--meet [email]', 'Auto-create Google Meet link and optionally invite recipient email')
+    .option('--with <emails>', 'Comma-separated attendee emails to invite')
+    .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
     .option('--date <date>', 'Event date (e.g. 2026-08-10, "today", "tomorrow", "Friday")')
     .option('--time <time>', 'Event start time (e.g. 10:00, 10:30am, 14:00)')
     .option('--at <datetime>', 'Event date and time combined (e.g. "tomorrow 3pm", "Friday 10:30am")')
@@ -34,6 +37,24 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
       let location: string | undefined = options.location;
       let description: string | undefined = options.description;
 
+      let createMeetLink = false;
+      const emailInputs: string[] = [];
+
+      if (options.meet !== undefined) {
+        createMeetLink = true;
+        if (typeof options.meet === 'string' && options.meet.trim()) {
+          emailInputs.push(options.meet);
+        }
+      }
+
+      if (options.with) emailInputs.push(options.with);
+      if (options.attendees) emailInputs.push(options.attendees);
+
+      const attendees = parseEmails(emailInputs.join(','));
+      if (attendees.length > 0) {
+        createMeetLink = true;
+      }
+
       const hasExplicitDateOrTime = options.date || options.time || options.at;
 
       if (!titleArg && !hasExplicitDateOrTime) {
@@ -45,7 +66,7 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
         location = result.location;
         description = result.description;
       } else {
-        title = validateTitle(titleArg || 'New Event');
+        title = validateTitle(titleArg || (attendees.length > 0 ? `Meeting with ${attendees[0]}` : 'New Event'));
 
         let dateTimeStr = 'today 09:00';
         if (options.at) {
@@ -66,6 +87,8 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
       output.plain(chalk.bold(title));
       output.plain(`${formatHeaderDate(start)} · ${formatTime(start)}`);
       output.plain(`Duration · ${formatDuration(start, end)}`);
+      if (createMeetLink) output.plain(`Google Meet · ${chalk.cyan('Auto-generated link will be created')}`);
+      if (attendees.length > 0) output.plain(`Attendees · ${attendees.join(', ')} ${chalk.dim('(Email invite will be sent)')}`);
       if (location) output.plain(`Location · ${location}`);
       if (description) output.plain(`Description · ${description}`);
       output.plain('');
@@ -84,7 +107,9 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
         end,
         calendarId: options.calendar,
         location,
-        description
+        description,
+        createMeetLink,
+        attendees: attendees.length > 0 ? attendees : undefined
       });
 
       output.plain('');
@@ -92,5 +117,11 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
       output.plain('');
       output.plain(`${chalk.bold(created.title)} ${chalk.dim(`(id: ${created.id})`)}`);
       output.plain(`${formatHeaderDate(created.start)} · ${formatTime(created.start)}`);
+      if (created.meetLink) {
+        output.plain(`Google Meet · ${chalk.cyan(created.meetLink)}`);
+      }
+      if (created.attendees && created.attendees.length > 0) {
+        output.plain(`Attendees · ${created.attendees.join(', ')} ${chalk.dim('(Email invite sent)')}`);
+      }
     });
 }

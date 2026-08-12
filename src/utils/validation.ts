@@ -20,3 +20,26 @@ export function validateDuration(minutes: number): number {
   }
   return minutes;
 }
+
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+export function parseEmails(input?: string | string[]): string[] {
+  if (!input) return [];
+
+  const rawList = Array.isArray(input) ? input : input.split(/[,;\s]+/);
+  const emails: string[] = [];
+
+  for (const item of rawList) {
+    const trimmed = item.trim();
+    if (trimmed) {
+      if (!isValidEmail(trimmed)) {
+        throw new ValidationError(`Invalid email address: "${trimmed}"`);
+      }
+      emails.push(trimmed);
+    }
+  }
+
+  return emails;
+}

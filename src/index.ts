@@ -14,7 +14,13 @@ import { registerDeleteCommand } from './commands/delete.js';
 import { registerSearchCommand } from './commands/search.js';
 import { registerCalendarsCommand } from './commands/calendars.js';
 import { registerAiCommand, handleAiEventCreation } from './commands/ai.js';
+import { registerMeetCommand } from './commands/meet.js';
 import { handleError } from './ui/errors.js';
+import { output } from './ui/output.js';
+import { promptConfirm } from './ui/prompts.js';
+import { formatHeaderDate, formatTime } from './utils/dates.js';
+import { parseEmails } from './utils/validation.js';
+import chalk from 'chalk';
 
 export function createCLIProgram(calendarService?: CalendarService): Command {
   const program = new Command();
@@ -26,10 +32,36 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
     .version('1.0.0')
     .option('--verbose', 'Enable detailed error output and stack traces')
     .option('--ai <prompt>', 'Create calendar event using natural language AI (NVIDIA NIM Llama 3.1)')
+    .option('--meet [email]', 'Auto-create a Google Meet event and optionally email recipient')
     .option('-y, --yes', 'Bypass confirmation prompt')
     .action(async (options) => {
       if (options.ai) {
-        await handleAiEventCreation(options.ai, service, { yes: options.yes });
+        await handleAiEventCreation(options.ai, service, { yes: options.yes, meet: options.meet });
+      } else if (options.meet !== undefined) {
+        const emailInputs = typeof options.meet === 'string' && options.meet.trim() ? [options.meet] : [];
+        const attendees = parseEmails(emailInputs.join(','));
+        const title = attendees.length > 0 ? `Google Meet with ${attendees.join(', ')}` : 'Google Meet';
+        const now = new Date();
+        const start = new Date(now.getTime() + 10 * 60 * 1000);
+        const end = new Date(start.getTime() + 30 * 60 * 1000);
+
+        const created = await service.createEvent({
+          title,
+          start,
+          end,
+          createMeetLink: true,
+          attendees: attendees.length > 0 ? attendees : undefined
+        });
+
+        output.success('Google Meet created & invite sent successfully!');
+        output.plain('');
+        output.plain(`${chalk.bold('Title:')} ${created.title}`);
+        if (created.meetLink) {
+          output.plain(`${chalk.bold('Meet Link:')} ${chalk.cyan(created.meetLink)}`);
+        }
+        if (created.attendees && created.attendees.length > 0) {
+          output.plain(`${chalk.bold('Sent To:')} ${created.attendees.join(', ')}`);
+        }
       } else {
         program.outputHelp();
       }
@@ -42,6 +74,7 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
   registerUpcomingCommand(program, service);
   registerListCommand(program, service);
   registerAddCommand(program, service);
+  registerMeetCommand(program, service);
   registerEditCommand(program, service);
   registerDeleteCommand(program, service);
   registerSearchCommand(program, service);

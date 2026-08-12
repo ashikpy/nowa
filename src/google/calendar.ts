@@ -73,10 +73,19 @@ export class GoogleCalendarClient {
   ): Promise<calendar_v3.Schema$Event> {
     try {
       const api = await this.getCalendarApi();
-      const res = await api.events.insert({
+      const params: calendar_v3.Params$Resource$Events$Insert = {
         calendarId,
         requestBody: event
-      });
+      };
+
+      if (event.conferenceData) {
+        params.conferenceDataVersion = 1;
+      }
+      if (event.attendees && event.attendees.length > 0) {
+        params.sendUpdates = 'all';
+      }
+
+      const res = await api.events.insert(params);
       return res.data;
     } catch (err: any) {
       throw new CalendarApiError(`Failed to create event: ${err?.message || err}`);
@@ -90,11 +99,20 @@ export class GoogleCalendarClient {
   ): Promise<calendar_v3.Schema$Event> {
     try {
       const api = await this.getCalendarApi();
-      const res = await api.events.patch({
+      const params: calendar_v3.Params$Resource$Events$Patch = {
         calendarId,
         eventId,
         requestBody: event
-      });
+      };
+
+      if (event.conferenceData) {
+        params.conferenceDataVersion = 1;
+      }
+      if (event.attendees && event.attendees.length > 0) {
+        params.sendUpdates = 'all';
+      }
+
+      const res = await api.events.patch(params);
       return res.data;
     } catch (err: any) {
       if (err?.code === 404 || err?.status === 404) {

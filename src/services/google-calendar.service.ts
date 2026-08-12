@@ -95,6 +95,22 @@ export class GoogleCalendarService implements CalendarService {
       description: input.description
     };
 
+    if (input.createMeetLink) {
+      const requestId = `meet-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      payload.conferenceData = {
+        createRequest: {
+          requestId,
+          conferenceSolutionKey: {
+            type: 'hangoutsMeet'
+          }
+        }
+      };
+    }
+
+    if (input.attendees && input.attendees.length > 0) {
+      payload.attendees = input.attendees.map((email) => ({ email }));
+    }
+
     const created = await this.calendarClient.createEvent(payload, calendarId);
     return this.mapGoogleEventToCalendarEvent(created, calendarId);
   }
@@ -108,6 +124,22 @@ export class GoogleCalendarService implements CalendarService {
     if (input.end !== undefined) payload.end = { dateTime: input.end.toISOString() };
     if (input.location !== undefined) payload.location = input.location;
     if (input.description !== undefined) payload.description = input.description;
+
+    if (input.createMeetLink) {
+      const requestId = `meet-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      payload.conferenceData = {
+        createRequest: {
+          requestId,
+          conferenceSolutionKey: {
+            type: 'hangoutsMeet'
+          }
+        }
+      };
+    }
+
+    if (input.attendees !== undefined) {
+      payload.attendees = input.attendees.map((email) => ({ email }));
+    }
 
     const updated = await this.calendarClient.updateEvent(id, payload, calendarId);
     return this.mapGoogleEventToCalendarEvent(updated, calendarId);
@@ -132,6 +164,11 @@ export class GoogleCalendarService implements CalendarService {
   ): CalendarEvent {
     const startIso = item.start?.dateTime || item.start?.date || new Date().toISOString();
     const endIso = item.end?.dateTime || item.end?.date || startIso;
+    const meetLink =
+      item.hangoutLink ||
+      item.conferenceData?.entryPoints?.find((ep) => ep.entryPointType === 'video')?.uri ||
+      undefined;
+    const rawAttendees = item.attendees?.map((a) => a.email).filter((e): e is string => !!e);
 
     return {
       id: item.id || '',
@@ -140,7 +177,9 @@ export class GoogleCalendarService implements CalendarService {
       end: new Date(endIso),
       location: item.location || undefined,
       description: item.description || undefined,
-      calendarId
+      calendarId,
+      meetLink,
+      attendees: rawAttendees && rawAttendees.length > 0 ? rawAttendees : undefined
     };
   }
 }
