@@ -51,19 +51,16 @@ export class NvidiaNimService {
     }
 
     let title = remainingText
-      .replace(/^(?:make\s+a\s+meet\s+with|schedule\s+a\s+meet\s+with|make\s+a\s+meet|schedule\s+a\s+meet|meet\s+with|meet|event|for|with|to|at|on|about)\s+/i, '')
+      .replace(/^(?:make\s+a\s+meet|schedule\s+a\s+meet|create\s+an?\s+event|add\s+an?\s+event|make\s+event|schedule\s+event)\s+/i, '')
       .trim();
 
     if (!title) {
-      title = 'Meeting';
-    } else if (
-      !title.toLowerCase().startsWith('meeting') &&
-      !title.toLowerCase().startsWith('meet') &&
-      !title.toLowerCase().includes('sync') &&
-      !title.toLowerCase().includes('call') &&
-      !title.toLowerCase().includes('standup')
-    ) {
-      title = `Meeting with ${title}`;
+      title = 'Event';
+    } else if (title.toLowerCase().startsWith('with ')) {
+      const personName = title.slice(5).trim();
+      title = personName ? `Meeting with ${personName.charAt(0).toUpperCase() + personName.slice(1)}` : 'Meeting';
+    } else {
+      title = title.charAt(0).toUpperCase() + title.slice(1);
     }
 
     return {
