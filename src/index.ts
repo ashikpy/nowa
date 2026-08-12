@@ -43,19 +43,26 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
     )
     .option("--email <email>", "Attendee email(s) to invite")
     .option("-y, --yes", "Bypass confirmation prompt")
-    .action(async (options) => {
+    .action(async (promptParts, options) => {
+      const positionalPrompt =
+        Array.isArray(promptParts) && promptParts.length > 0
+          ? promptParts.join(" ")
+          : undefined;
+      const aiPrompt = options.ai || positionalPrompt;
+
       if (options.tui) {
         await startTuiSession(service);
-      } else if (options.ai) {
-        await handleAiEventCreation(options.ai, service, {
+      } else if (aiPrompt) {
+        await handleAiEventCreation(aiPrompt, service, {
           yes: options.yes,
           meet: options.meet,
+          email: options.email,
         });
       } else if (options.meet !== undefined) {
-        const emailInputs =
-          typeof options.meet === "string" && options.meet.trim()
-            ? [options.meet]
-            : [];
+        const emailInputs = [
+          typeof options.meet === "string" ? options.meet : undefined,
+          options.email,
+        ].filter((e): e is string => !!e && !!e.trim());
         const attendees = parseEmails(emailInputs.join(","));
         const title =
           attendees.length > 0
