@@ -38,10 +38,10 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
       "Create calendar event using natural language AI (NVIDIA NIM Llama 3.1)",
     )
     .option(
-      "--meet [email]",
-      "Auto-create a Google Meet event and optionally email recipient",
+      "--meet [email...]",
+      "Auto-create a Google Meet event and optionally email recipient(s)",
     )
-    .option("--email <email>", "Attendee email(s) to invite")
+    .option("--email <emails...>", "Attendee email(s) to invite (supports multiple space or comma-separated emails)")
     .option("-y, --yes", "Bypass confirmation prompt")
     .action(async (promptParts, options) => {
       const positionalPrompt =
@@ -58,12 +58,17 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
           meet: options.meet,
           email: options.email,
         });
-      } else if (options.meet !== undefined) {
-        const emailInputs = [
-          typeof options.meet === "string" ? options.meet : undefined,
-          options.email,
-        ].filter((e): e is string => !!e && !!e.trim());
-        const attendees = parseEmails(emailInputs.join(","));
+      } else if (options.meet !== undefined || options.email !== undefined) {
+        const emailInputs: (string | string[])[] = [];
+        if (options.meet) {
+          if (typeof options.meet === "string") emailInputs.push(options.meet);
+          else if (Array.isArray(options.meet)) emailInputs.push(...options.meet.filter((e: string | boolean): e is string => typeof e === "string"));
+        }
+        if (options.email) {
+          if (Array.isArray(options.email)) emailInputs.push(...options.email);
+          else emailInputs.push(options.email);
+        }
+        const attendees = parseEmails(emailInputs);
         const title =
           attendees.length > 0
             ? `Google Meet with ${attendees.join(", ")}`

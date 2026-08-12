@@ -13,10 +13,10 @@ export async function handleAiEventCreation(
   options: {
     yes?: boolean;
     calendar?: string;
-    meet?: string | boolean;
-    with?: string;
-    attendees?: string;
-    email?: string;
+    meet?: string | boolean | (string | boolean)[];
+    with?: string | string[];
+    attendees?: string | string[];
+    email?: string | string[];
   } = {}
 ): Promise<void> {
   output.info(`Parsing with NVIDIA NIM AI (Llama 3.1 70B)...`);
@@ -27,12 +27,14 @@ export async function handleAiEventCreation(
   const { title, start, end, location, description } = parsedEvent;
 
   let createMeetLink = false;
-  const emailInputs: string[] = [];
+  const emailInputs: (string | string[])[] = [];
 
   if (options.meet !== undefined) {
     createMeetLink = true;
     if (typeof options.meet === 'string' && options.meet.trim()) {
       emailInputs.push(options.meet);
+    } else if (Array.isArray(options.meet)) {
+      emailInputs.push(...options.meet.filter((e): e is string => typeof e === 'string'));
     }
   }
 
@@ -46,7 +48,7 @@ export async function handleAiEventCreation(
     emailInputs.push(...extractedEmails);
   }
 
-  const attendees = parseEmails(emailInputs.join(','));
+  const attendees = parseEmails(emailInputs);
   if (attendees.length > 0) {
     createMeetLink = true;
   }
@@ -98,10 +100,10 @@ export function registerAiCommand(program: Command, calendarService: CalendarSer
   program
     .command('ai <prompt...>')
     .description('Create calendar events using natural language AI (NVIDIA NIM Llama 3.1)')
-    .option('--email <emails>', 'Attendee email(s) to invite')
-    .option('--meet [email]', 'Auto-create Google Meet link and optionally invite recipient email')
-    .option('--with <emails>', 'Comma-separated attendee emails to invite')
-    .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
+    .option('--email <emails...>', 'Attendee email(s) to invite (supports multiple space or comma-separated emails)')
+    .option('--meet [email...]', 'Auto-create Google Meet link and optionally invite recipient email(s)')
+    .option('--with <emails...>', 'Comma-separated or space-separated attendee emails to invite')
+    .option('--attendees <emails...>', 'Comma-separated or space-separated attendee emails to invite')
     .option('--calendar <id>', 'Calendar ID or name', 'primary')
     .option('-y, --yes', 'Bypass confirmation prompt')
     .action(async (promptParts, options) => {

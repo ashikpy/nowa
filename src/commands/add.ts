@@ -13,10 +13,10 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
     .command('add [title]')
     .description('Create a calendar event')
     .option('--ai <prompt>', 'Use AI (NVIDIA NIM Llama 3.1) to parse natural language event prompt')
-    .option('--meet [email]', 'Auto-create Google Meet link and optionally invite recipient email')
-    .option('--email <emails>', 'Comma-separated attendee emails to invite')
-    .option('--with <emails>', 'Comma-separated attendee emails to invite')
-    .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
+    .option('--meet [email...]', 'Auto-create Google Meet link and optionally invite recipient email(s)')
+    .option('--email <emails...>', 'Attendee email(s) to invite (supports multiple space or comma-separated emails)')
+    .option('--with <emails...>', 'Attendee emails to invite')
+    .option('--attendees <emails...>', 'Attendee emails to invite')
     .option('--date <date>', 'Event date (e.g. 2026-08-10, "today", "tomorrow", "Friday")')
     .option('--time <time>', 'Event start time (e.g. 10:00, 10:30am, 14:00)')
     .option('--at <datetime>', 'Event date and time combined (e.g. "tomorrow 3pm", "Friday 10:30am")')
@@ -39,12 +39,14 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
       let description: string | undefined = options.description;
 
       let createMeetLink = false;
-      const emailInputs: string[] = [];
+      const emailInputs: (string | string[])[] = [];
 
       if (options.meet !== undefined) {
         createMeetLink = true;
         if (typeof options.meet === 'string' && options.meet.trim()) {
           emailInputs.push(options.meet);
+        } else if (Array.isArray(options.meet)) {
+          emailInputs.push(...options.meet.filter((e: string | boolean): e is string => typeof e === 'string'));
         }
       }
 
@@ -52,7 +54,7 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
       if (options.with) emailInputs.push(options.with);
       if (options.attendees) emailInputs.push(options.attendees);
 
-      const attendees = parseEmails(emailInputs.join(','));
+      const attendees = parseEmails(emailInputs);
       if (attendees.length > 0) {
         createMeetLink = true;
       }

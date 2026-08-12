@@ -25,19 +25,25 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-export function parseEmails(input?: string | string[]): string[] {
+export function parseEmails(input?: string | string[] | (string | string[])[]): string[] {
   if (!input) return [];
 
-  const rawList = Array.isArray(input) ? input : input.split(/[,;\s]+/);
+  const rawList = Array.isArray(input) ? input.flat(Infinity) : [input];
   const emails: string[] = [];
 
   for (const item of rawList) {
-    const trimmed = item.trim();
-    if (trimmed) {
-      if (!isValidEmail(trimmed)) {
-        throw new ValidationError(`Invalid email address: "${trimmed}"`);
+    if (typeof item !== 'string') continue;
+    const tokens = item.split(/[,;\s]+/);
+    for (const token of tokens) {
+      const trimmed = token.trim();
+      if (trimmed) {
+        if (!isValidEmail(trimmed)) {
+          throw new ValidationError(`Invalid email address: "${trimmed}"`);
+        }
+        if (!emails.includes(trimmed)) {
+          emails.push(trimmed);
+        }
       }
-      emails.push(trimmed);
     }
   }
 

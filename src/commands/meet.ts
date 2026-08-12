@@ -11,9 +11,9 @@ export function registerMeetCommand(program: Command, calendarService: CalendarS
   program
     .command('meet [target...]')
     .description('Quickly create a Google Meet event and send email invite to recipient')
-    .option('--email <emails>', 'Comma-separated attendee emails to invite')
-    .option('--with <emails>', 'Comma-separated attendee emails to invite')
-    .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
+    .option('--email <emails...>', 'Attendee email(s) to invite (supports multiple space or comma-separated emails)')
+    .option('--with <emails...>', 'Attendee emails to invite')
+    .option('--attendees <emails...>', 'Attendee emails to invite')
     .option('--date <date>', 'Event date (e.g. 2026-08-10, "today", "tomorrow", "Friday")')
     .option('--time <time>', 'Event start time (e.g. 10:00, 10:30am, 14:00)')
     .option('--at <datetime>', 'Event date and time combined (e.g. "tomorrow 3pm", "Friday 10:30am")')
@@ -23,7 +23,7 @@ export function registerMeetCommand(program: Command, calendarService: CalendarS
     .option('--description <text>', 'Event description')
     .option('-y, --yes', 'Bypass confirmation prompt')
     .action(async (targetParts: string[] = [], options) => {
-      const emailInputs: string[] = [];
+      const emailInputs: (string | string[])[] = [];
       const titleParts: string[] = [];
 
       for (const part of targetParts) {
@@ -38,7 +38,7 @@ export function registerMeetCommand(program: Command, calendarService: CalendarS
       if (options.with) emailInputs.push(options.with);
       if (options.attendees) emailInputs.push(options.attendees);
 
-      const attendees = parseEmails(emailInputs.join(','));
+      const attendees = parseEmails(emailInputs);
 
       let rawTitle = titleParts.join(' ').trim();
       if (!rawTitle) {
