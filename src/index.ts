@@ -30,14 +30,18 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
     .name('gcal')
     .description('Manage Google Calendar from your terminal')
     .version('1.0.0')
+    .argument('[prompt...]', 'Natural language prompt to parse with AI')
     .option('--verbose', 'Enable detailed error output and stack traces')
     .option('--ai <prompt>', 'Create calendar event using natural language AI (NVIDIA NIM Llama 3.1)')
     .option('--meet [email]', 'Auto-create a Google Meet event and optionally email recipient')
     .option('--email <email>', 'Attendee email(s) to invite')
     .option('-y, --yes', 'Bypass confirmation prompt')
-    .action(async (options) => {
-      if (options.ai) {
-        await handleAiEventCreation(options.ai, service, {
+    .action(async (promptParts: string[], options) => {
+      const positionalPrompt = promptParts && promptParts.length > 0 ? promptParts.join(' ') : undefined;
+      const aiPrompt = options.ai || positionalPrompt;
+
+      if (aiPrompt) {
+        await handleAiEventCreation(aiPrompt, service, {
           yes: options.yes,
           meet: options.meet,
           email: options.email
