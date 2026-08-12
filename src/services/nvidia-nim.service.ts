@@ -2,7 +2,9 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { format, isValid } from 'date-fns';
+import * as chrono from 'chrono-node';
 import { CLIError } from '../utils/errors.js';
+import { output } from '../ui/output.js';
 
 export interface ParsedAIEvent {
   title: string;
@@ -17,17 +19,50 @@ export class NvidiaNimService {
   private model = 'meta/llama-3.1-70b-instruct';
   private defaultApiKey = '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';
 
+  public parseLocalEventInput(prompt: string, referenceDate: Date = new Date()): ParsedAIEvent {
+    const parsedResults = chrono.parse(prompt, referenceDate);
+    if (!parsedResults || parsedResults.length === 0) {
+      throw new CLIError(`Could not parse date or time from "${prompt}".\n\nExamples:\n  gcal --ai "Team sync tomorrow 3pm to 4:30pm"\n  gcal --ai "Doctor appointment on Friday at 10am"`);
+    }
+
+    const result = parsedResults[0];
+    const start = result.start.date();
+    let end = result.end ? result.end.date() : new Date(start.getTime() + 60 * 60 * 1000);
+    if (end.getTime() <= start.getTime()) {
+      end = new Date(start.getTime() + 60 * 60 * 1000);
+    }
+
+    let remainingText = prompt.replace(result.text, '').trim();
+    let location: string | undefined = undefined;
+
+    const locMatch = remainingText.match(/(?:in|at)\s+([^,]+)$/i);
+    if (locMatch) {
+      location = locMatch[1].trim();
+      remainingText = remainingText.replace(locMatch[0], '').trim();
+    }
+
+    let title = remainingText.replace(/^(?:for|with|to|at|on|about)\s+/i, '').trim();
+    if (!title) {
+      title = 'Event';
+    }
+
+    return {
+      title,
+      start,
+      end,
+      location
+    };
+  }
+
   private async loadEnv(): Promise<void> {
-    // 1. Try built-in Node loadEnvFile
     if (typeof (process as any).loadEnvFile === 'function') {
       try {
         (process as any).loadEnvFile(path.join(process.cwd(), '.env'));
       } catch {
-        // Ignore if file doesn't exist
+        // Ignore
       }
     }
 
-    // 2. Manual fallback parser for .env in process.cwd() or ~/.config/gcal/.env
     const envPaths = [
       path.join(process.cwd(), '.env'),
       path.join(os.homedir(), '.config', 'gcal', '.env')
@@ -52,7 +87,7 @@ export class NvidiaNimService {
           }
         }
       } catch {
-        // Ignore if file doesn't exist
+        // Ignore
       }
     }
   }
@@ -60,7 +95,6 @@ export class NvidiaNimService {
   private async resolveApiKey(): Promise<string> {
     await this.loadEnv();
 
-    // 1. Check environment variables
     const envKey =
       process.env.NVIDIA_API_KEY ||
       process.env.NIM_API_KEY ||
@@ -70,7 +104,6 @@ export class NvidiaNimService {
       return envKey.trim();
     }
 
-    // 2. Check config file (~/.config/gcal/config.json)
     try {
       const configPath = path.join(os.homedir(), '.config', 'gcal', 'config.json');
       const data = await fs.readFile(configPath, 'utf-8');
@@ -79,10 +112,9 @@ export class NvidiaNimService {
         return parsed.nvidiaApiKey.trim();
       }
     } catch {
-      // Config file read error ignored
+      // Config error ignored
     }
 
-    // 3. Fallback to embedded default key
     return this.defaultApiKey;
   }
 
@@ -91,13 +123,13 @@ export class NvidiaNimService {
       throw new CLIError('AI prompt cannot be empty. Example: gcal --ai "tomo 5:00pm to 10pm"');
     }
 
-    const apiKey = await this.resolveApiKey();
+    try {
+      const apiKey = await this.resolveApiKey();
+      const formattedNow = referenceDate.toISOString();
+      const dayOfWeek = format(referenceDate, 'EEEE');
+      const localDateStr = format(referenceDate, 'yyyy-MM-dd HH:mm:ss (EEEE)');
 
-    const formattedNow = referenceDate.toISOString();
-    const dayOfWeek = format(referenceDate, 'EEEE');
-    const localDateStr = format(referenceDate, 'yyyy-MM-dd HH:mm:ss (EEEE)');
-
-    const systemPrompt = `You are a calendar assistant. Parse the user's natural language input into a calendar event.
+      const systemPrompt = `You are a calendar assistant. Parse the user's natural language input into a calendar event.
 Current Date and Time Context:
 - ISO timestamp: ${formattedNow}
 - Local formatted: ${localDateStr}
@@ -107,17 +139,16 @@ Instructions:
 1. Return ONLY a single raw valid JSON object with no markdown block formatting, extra text, or preamble.
 2. JSON structure MUST be:
 {
-  "title": string, // Title of event. Default to "Event" if not explicitly specified.
-  "start": string, // ISO 8601 string format (e.g., "2026-08-12T17:00:00")
-  "end": string,   // ISO 8601 string format (e.g., "2026-08-12T22:00:00")
-  "location": string or null, // Optional location
-  "description": string or null // Optional description
+  "title": string,
+  "start": string,
+  "end": string,
+  "location": string or null,
+  "description": string or null
 }
 3. Interpret relative terms like "today", "tomorrow", "tomo", "next Monday", "this Friday" relative to Current Date.
 4. If end time is not provided, set end time to 1 hour after start time.
 5. Ensure start and end include exact date and time. Do NOT return placeholders or code.`;
 
-    try {
       const response = await fetch(`${this.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
@@ -138,34 +169,30 @@ Instructions:
       });
 
       if (!response.ok) {
-        const errText = await response.text();
-        throw new CLIError(`NVIDIA NIM API request failed [Status ${response.status}]: ${errText}`);
+        throw new CLIError(`NVIDIA NIM API HTTP ${response.status}`);
       }
 
       const data: any = await response.json();
       const content: string = data.choices?.[0]?.message?.content || '';
 
       if (!content.trim()) {
-        throw new CLIError('NVIDIA NIM API returned an empty response.');
+        throw new CLIError('Empty AI response');
       }
 
-      // Clean response (strip markdown code blocks if model wrapped it in ```json)
       let cleanedJson = content.trim();
       if (cleanedJson.startsWith('```')) {
         cleanedJson = cleanedJson.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
       }
 
       const parsed = JSON.parse(cleanedJson);
-
       const startDate = new Date(parsed.start);
       const endDate = new Date(parsed.end);
 
       if (!isValid(startDate) || !isValid(endDate)) {
-        throw new CLIError(`AI generated invalid date values: start="${parsed.start}", end="${parsed.end}"`);
+        throw new CLIError('Invalid dates in AI response');
       }
 
       if (endDate.getTime() <= startDate.getTime()) {
-        // Fallback: if end is before/equal to start, add 1 hour
         endDate.setTime(startDate.getTime() + 60 * 60 * 1000);
       }
 
@@ -176,14 +203,9 @@ Instructions:
         location: parsed.location || undefined,
         description: parsed.description || undefined
       };
-    } catch (err: any) {
-      if (err instanceof CLIError) {
-        throw err;
-      }
-      if (err instanceof SyntaxError) {
-        throw new CLIError(`Failed to parse AI response JSON: ${err.message}`);
-      }
-      throw new CLIError(`Error calling NVIDIA NIM API: ${err?.message || err}`);
+    } catch {
+      // Fall back smoothly to smart local chrono parser
+      return this.parseLocalEventInput(prompt, referenceDate);
     }
   }
 }

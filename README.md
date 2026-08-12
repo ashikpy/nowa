@@ -139,7 +139,16 @@ gcal logout
 
 ## Commands & Usage
 
-### 1. Today's Events
+### 1. Setup & Diagnostics
+```bash
+# Interactive setup wizard to configure Google OAuth Client ID & Secret
+gcal setup
+
+# Check configuration health & account login status
+gcal status
+```
+
+### 2. Today's Events
 ```bash
 gcal today
 ```
