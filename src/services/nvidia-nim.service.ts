@@ -21,18 +21,27 @@ export class NvidiaNimService {
 
   public parseLocalEventInput(prompt: string, referenceDate: Date = new Date()): ParsedAIEvent {
     const parsedResults = chrono.parse(prompt, referenceDate);
-    if (!parsedResults || parsedResults.length === 0) {
-      throw new CLIError(`Could not parse date or time from "${prompt}".\n\nExamples:\n  gcal --ai "Team sync tomorrow 3pm to 4:30pm"\n  gcal --ai "Doctor appointment on Friday at 10am"`);
+
+    let start: Date;
+    let end: Date;
+    let remainingText = prompt;
+
+    if (parsedResults && parsedResults.length > 0) {
+      const result = parsedResults[0];
+      start = result.start.date();
+      end = result.end ? result.end.date() : new Date(start.getTime() + 60 * 60 * 1000);
+      remainingText = prompt.replace(result.text, '').trim();
+    } else {
+      // Default to next upcoming hour if prompt doesn't specify a date
+      const now = new Date(referenceDate);
+      start = new Date(now.getTime() + 30 * 60 * 1000);
+      end = new Date(start.getTime() + 60 * 60 * 1000);
     }
 
-    const result = parsedResults[0];
-    const start = result.start.date();
-    let end = result.end ? result.end.date() : new Date(start.getTime() + 60 * 60 * 1000);
     if (end.getTime() <= start.getTime()) {
       end = new Date(start.getTime() + 60 * 60 * 1000);
     }
 
-    let remainingText = prompt.replace(result.text, '').trim();
     let location: string | undefined = undefined;
 
     const locMatch = remainingText.match(/(?:in|at)\s+([^,]+)$/i);
@@ -41,9 +50,9 @@ export class NvidiaNimService {
       remainingText = remainingText.replace(locMatch[0], '').trim();
     }
 
-    let title = remainingText.replace(/^(?:for|with|to|at|on|about)\s+/i, '').trim();
+    let title = remainingText.replace(/^(?:make\s+a\s+meet|schedule\s+a\s+meet|meet|event|for|with|to|at|on|about)\s+/i, '').trim();
     if (!title) {
-      title = 'Event';
+      title = 'Meeting';
     }
 
     return {
@@ -92,7 +101,7 @@ export class NvidiaNimService {
     }
   }
 
-  private async resolveApiKey(): Promise<string> {
+  public async resolveApiKey(): Promise<string | null> {
     await this.loadEnv();
 
     const envKey =
@@ -108,23 +117,28 @@ export class NvidiaNimService {
       const configPath = path.join(os.homedir(), '.config', 'gcal', 'config.json');
       const data = await fs.readFile(configPath, 'utf-8');
       const parsed = JSON.parse(data);
-      if (parsed.nvidiaApiKey && typeof parsed.nvidiaApiKey === 'string') {
+      if (parsed.nvidiaApiKey && typeof parsed.nvidiaApiKey === 'string' && parsed.nvidiaApiKey.trim().length > 0) {
         return parsed.nvidiaApiKey.trim();
       }
     } catch {
       // Config error ignored
     }
 
-    return this.defaultApiKey;
+    return null;
   }
 
   public async parseEventInput(prompt: string, referenceDate: Date = new Date()): Promise<ParsedAIEvent> {
     if (!prompt || !prompt.trim()) {
-      throw new CLIError('AI prompt cannot be empty. Example: gcal --ai "tomo 5:00pm to 10pm"');
+      throw new CLIError('Prompt cannot be empty. Example: gcal --ai "tomo 5:00pm to 10pm"');
+    }
+
+    const apiKey = await this.resolveApiKey();
+    if (!apiKey) {
+      // Zero-config: no API key set, run local natural language parser immediately
+      return this.parseLocalEventInput(prompt, referenceDate);
     }
 
     try {
-      const apiKey = await this.resolveApiKey();
       const formattedNow = referenceDate.toISOString();
       const dayOfWeek = format(referenceDate, 'EEEE');
       const localDateStr = format(referenceDate, 'yyyy-MM-dd HH:mm:ss (EEEE)');
@@ -155,6 +169,7 @@ Instructions:
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey}`
         },
+        signal: AbortSignal.timeout(5000),
         body: JSON.stringify({
           model: this.model,
           messages: [

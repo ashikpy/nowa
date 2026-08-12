@@ -19,9 +19,15 @@ export async function handleAiEventCreation(
     email?: string;
   } = {}
 ): Promise<void> {
-  output.info(`Parsing with NVIDIA NIM AI (Llama 3.1 70B)...`);
-
   const nimService = new NvidiaNimService();
+  const apiKey = await nimService.resolveApiKey();
+
+  if (apiKey) {
+    output.info(`Parsing with NVIDIA NIM AI (Llama 3.1 70B)...`);
+  } else {
+    output.info(`Parsing with Smart Local Natural Language Parser...`);
+  }
+
   const parsedEvent = await nimService.parseEventInput(promptText);
 
   const { title, start, end, location, description } = parsedEvent;
