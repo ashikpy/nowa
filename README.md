@@ -2,14 +2,17 @@
 
 Manage Google Calendar directly from your terminal.
 
-`gcal` is a fast, responsive command-line client built with Node.js, TypeScript, Commander, and the official Google Calendar API.
+`gcal` is a fast, responsive command-line client built with Node.js, TypeScript, Commander, `oh-my-logo` TUI, and the official Google Calendar API.
 
 ## Features
 
-- 🤖 **AI Natural Language Event Creation**: Use `--ai` powered by NVIDIA NIM API (`meta/llama-3.1-70b-instruct`) to parse prompts like `gcal --ai "tomo 5:00pm to 10pm"`.
+- 📹 **Google Meet Auto-Creation & Multi-Recipient Invites**: Auto-generate Google Meet links and send simultaneous email invitations (`--meet`, `--email "user1@gmail.com user2@gmail.com"`).
+- ⚡ **Direct Natural Language Scheduling**: Pass prompt strings directly like `gcal "make meeting at 9:00 today" --email "user@gmail.com"`.
+- 💻 **Interactive TUI Dashboard**: Launch an interactive dashboard using `gcal tui` or `gcal --tui`.
+- 🤖 **AI Natural Language Event Creation**: Use `--ai` powered by NVIDIA NIM API (`meta/llama-3.1-70b-instruct`) to parse prompts like `gcal --ai "team sync tomorrow 3pm"`.
 - 🔐 **OAuth 2.0 Authentication**: Direct & secure authentication with Google.
 - 📅 **List Today & Upcoming Events**: View `today` or `upcoming` events grouped by day.
-- ➕ **Add Events**: Flexible command flags (`--date`, `--time`, `--duration`, `--at`) or interactive prompt.
+- ➕ **Add & Meet Commands**: Flexible command flags (`--date`, `--time`, `--duration`, `--at`, `--email`, `--meet`) or interactive prompts.
 - ✏️ **Edit & Delete Events**: Modify or remove events cleanly using event IDs.
 - 🔍 **Search**: Search across events by keyword or title.
 - 🗓️ **Calendars List**: View all available Google Calendars for your account.
@@ -27,7 +30,7 @@ npm install
 # Build the project
 npm run build
 
-# Link binary globally (optional)
+# Link binary globally
 npm link
 ```
 
@@ -123,73 +126,82 @@ gcal logout
 
 ## Commands & Usage
 
-### 1. Today's Events
+### 1. Direct Natural Language Scheduling & Google Meet
 ```bash
-gcal today
+# Direct natural language string with multiple email recipients
+gcal "make a meet with ash at 9:00 today" --email "user1@gmail.com user2@gmail.com person3@gmail.com"
+
+# Using --meet with recipient email
+gcal --meet "jessicacharlet04@gmail.com"
+
+# Dedicated meet command
+gcal meet user@example.com "Quick Sync Call"
 ```
 
-### 2. Upcoming Events
+### 2. Interactive Terminal UI (TUI) Dashboard
 ```bash
+# Launch interactive dashboard
+gcal tui
+
+# Or with --tui flag
+gcal --tui
+```
+
+### 3. Today's & Upcoming Events
+```bash
+# Today's timeline
+gcal today
+
+# Upcoming events
 gcal upcoming
 gcal upcoming --days 14
 ```
 
-### 3. Add Event
+### 4. Add Event with Google Meet & Attendees
 ```bash
-# Using --date, --time, and --duration flags
-gcal add "Team Meeting" --date 2026-08-10 --time 10:00 --duration 1h
-
-# Using --at natural language string
-gcal add "Project Sync" --at "tomorrow 3pm" --duration 1.5h
-
-# Interactive mode
-gcal add
+# Add event with Google Meet link & multiple recipient emails
+gcal add "Team Sync" --at "tomorrow 3pm" --duration 1h --meet --email "user1@gmail.com user2@gmail.com"
 
 # Bypass confirmation prompt (-y / --yes)
 gcal add "Weekly Standup" --date tomorrow --time 09:00 -y
 ```
 
-### 4. AI Natural Language Event Creation (NVIDIA NIM)
+### 5. AI Natural Language Event Creation (NVIDIA NIM)
 ```bash
 # Top-level --ai option
-gcal --ai "tomo 5:00pm to 10pm"
+gcal --ai "tomo 5:00pm to 10pm" --email "colleague@gmail.com"
 
 # Sub-command ai
 gcal ai "Team sync tomorrow 3pm to 4:30pm in Room 4B"
-
-# Add command with --ai flag
-gcal add --ai "Doctor appointment on Friday 10am" -y
 ```
 
-### 4. Edit Event
+### 6. Edit & Delete Events
 ```bash
 # Edit using flags
 gcal edit <event-id> --title "Updated Standup" --time 09:30 --yes
 
-# Interactive edit
-gcal edit <event-id>
-```
-
-### 5. Delete Event
-```bash
-gcal delete <event-id>
+# Delete event
 gcal delete <event-id> --yes
 ```
 
-### 6. Search Events
+### 7. Search & List Calendars
 ```bash
+# Search events
 gcal search "meeting"
+
+# List calendars
+gcal calendars
 ```
 
-### 7. List Calendars
+### 8. Display ASCII Banner Logo
 ```bash
-gcal calendars
+gcal banner
 ```
 
 ## Architecture
 
 ```text
-CLI commands (Commander)
+CLI commands (Commander) & TUI (Inquirer / oh-my-logo)
      ↓
 Calendar Service (GoogleCalendarService)
      ↓
@@ -198,13 +210,14 @@ Google Client (GoogleCalendarClient & GoogleAuthManager)
 Google Calendar API v3
 ```
 
-- `src/commands/`: CLI command definitions (`today`, `upcoming`, `add`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
+- `src/commands/`: CLI command definitions (`today`, `upcoming`, `add`, `meet`, `ai`, `tui`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
 - `src/google/`: Google OAuth 2.0 authorization manager and API v3 client wrapper.
 - `src/services/`: Modular `CalendarService` interface and `GoogleCalendarService` implementation.
-- `src/ui/`: Terminal formatters, color outputs, error handlers, and interactive prompts.
-- `src/utils/`: Natural date parsing and duration utilities.
+- `src/ui/`: Terminal formatters, `oh-my-logo` banner styling, error handlers, and interactive prompts.
+- `src/utils/`: Natural date parsing, duration, and email validation utilities.
 
 ## Contributing
 
-We welcome contributions of all kinds! Whether you are an experienced developer or writing your very first open-source pull request, check out our beginner-friendly [Contributing Guide](CONTRIBUTING.md) to get started step-by-step.
+We welcome contributions of all kinds! Check out our beginner-friendly [Contributing Guide](CONTRIBUTING.md) to get started step-by-step.
+
 
