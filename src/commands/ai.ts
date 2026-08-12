@@ -58,7 +58,8 @@ export async function handleAiEventCreation(
   }
 
   // Show preview
-  output.plain(`\n${chalk.bold('AI Generated Event')}\n`);
+  const headerText = apiKey ? 'AI Generated Event (Llama 3.1 70B)' : 'Parsed Calendar Event (Local Natural Language)';
+  output.plain(`\n${chalk.bold(headerText)}\n`);
   output.plain(chalk.bold(title));
   output.plain(`${formatHeaderDate(start)} · ${formatTime(start)}`);
   output.plain(`Duration · ${formatDuration(start, end)}`);

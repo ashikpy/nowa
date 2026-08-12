@@ -50,9 +50,20 @@ export class NvidiaNimService {
       remainingText = remainingText.replace(locMatch[0], '').trim();
     }
 
-    let title = remainingText.replace(/^(?:make\s+a\s+meet|schedule\s+a\s+meet|meet|event|for|with|to|at|on|about)\s+/i, '').trim();
+    let title = remainingText
+      .replace(/^(?:make\s+a\s+meet\s+with|schedule\s+a\s+meet\s+with|make\s+a\s+meet|schedule\s+a\s+meet|meet\s+with|meet|event|for|with|to|at|on|about)\s+/i, '')
+      .trim();
+
     if (!title) {
       title = 'Meeting';
+    } else if (
+      !title.toLowerCase().startsWith('meeting') &&
+      !title.toLowerCase().startsWith('meet') &&
+      !title.toLowerCase().includes('sync') &&
+      !title.toLowerCase().includes('call') &&
+      !title.toLowerCase().includes('standup')
+    ) {
+      title = `Meeting with ${title}`;
     }
 
     return {
