@@ -154,27 +154,25 @@ gcal status
 gcal reset
 ```
 
-### 2. Natural Language Scheduling
-
-#### Instant Local Parsing (No API key required)
+### 2. Natural Language Scheduling & Google Meet
 ```bash
-# Direct positional argument
+# Direct natural language string with multiple email recipients
+gcal "make a meet with ash at 9:00 today" --email "user1@gmail.com user2@gmail.com"
+
+# Instant local natural language parsing (no API key required)
 gcal "read book tomorrow 8pm"
 
-# With email recipients
-gcal "make a meet with Alex tomorrow 3pm" --email "user1@gmail.com user2@gmail.com"
-
-# Subcommand alias
+# Subcommand alias for local parsing
 gcal parse "Team sync tomorrow 3pm to 4:30pm in Room 4B" -y
 ```
 
-#### Cloud LLM AI Parsing (Powered by NVIDIA NIM Llama 3.1 70B)
+### 3. Cloud LLM AI Parsing (NVIDIA NIM Llama 3.1 70B)
 ```bash
 # Top-level --ai option (requires NVIDIA API key in gcal setup)
 gcal --ai "Doctor appointment on Friday from 10am to 11:30am" --email "colleague@gmail.com"
 ```
 
-### 3. Google Meet Auto-Creation
+### 4. Google Meet Auto-Creation
 ```bash
 # Using --meet flag with recipient email
 gcal --meet "jessicacharlet04@gmail.com"
@@ -183,7 +181,7 @@ gcal --meet "jessicacharlet04@gmail.com"
 gcal meet user@example.com "Quick Sync Call"
 ```
 
-### 4. Interactive Terminal UI (TUI) Dashboard
+### 5. Interactive Terminal UI (TUI) Dashboard
 ```bash
 # Launch interactive dashboard
 gcal tui
@@ -192,7 +190,7 @@ gcal tui
 gcal --tui
 ```
 
-### 5. Today's & Upcoming Events
+### 6. Today's & Upcoming Events
 ```bash
 # Today's timeline
 gcal today
@@ -202,7 +200,7 @@ gcal upcoming
 gcal upcoming --days 14
 ```
 
-### 6. Add Event with Flags
+### 7. Add Event with Flags
 ```bash
 # Add event with Google Meet link & multiple recipient emails
 gcal add "Team Sync" --at "tomorrow 3pm" --duration 1h --meet --email "user1@gmail.com user2@gmail.com"
@@ -211,7 +209,7 @@ gcal add "Team Sync" --at "tomorrow 3pm" --duration 1h --meet --email "user1@gma
 gcal add "Weekly Standup" --date tomorrow --time 09:00 -y
 ```
 
-### 7. Edit & Delete Events
+### 8. Edit & Delete Events
 ```bash
 # Edit using flags
 gcal edit <event-id> --title "Updated Standup" --time 09:30 --yes
@@ -220,7 +218,7 @@ gcal edit <event-id> --title "Updated Standup" --time 09:30 --yes
 gcal delete <event-id> --yes
 ```
 
-### 8. Search & List Calendars
+### 9. Search & List Calendars
 ```bash
 # Search events
 gcal search "meeting"
@@ -229,7 +227,7 @@ gcal search "meeting"
 gcal calendars
 ```
 
-### 9. Display ASCII Banner Logo
+### 10. Display ASCII Banner Logo
 ```bash
 gcal banner
 ```

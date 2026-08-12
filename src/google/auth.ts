@@ -76,15 +76,19 @@ export class GoogleAuthManager {
     const client = new google.auth.OAuth2(clientId, clientSecret, 'http://localhost:3000/oauth2callback');
 
     const tokens = await this.loadTokens();
-    if (tokens) {
-      client.setCredentials(tokens);
-      client.on('tokens', (newTokens) => {
-        const merged = { ...tokens, ...newTokens };
-        this.saveTokens(merged).catch((err) => {
-          output.warning(`Failed to save refreshed tokens: ${err.message}`);
-        });
-      });
+    if (!tokens || (!tokens.access_token && !tokens.refresh_token)) {
+      throw new AuthenticationError(
+        'You are not logged in to Google Calendar. Please run `gcal login` to connect your account.'
+      );
     }
+
+    client.setCredentials(tokens);
+    client.on('tokens', (newTokens) => {
+      const merged = { ...tokens, ...newTokens };
+      this.saveTokens(merged).catch((err) => {
+        output.warning(`Failed to save refreshed tokens: ${err.message}`);
+      });
+    });
 
     this.oauth2Client = client;
     return client;

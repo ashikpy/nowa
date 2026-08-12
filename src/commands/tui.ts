@@ -39,6 +39,29 @@ async function renderTuiHeader(calendarService: CalendarService): Promise<void> 
 export async function startTuiSession(calendarService: CalendarService): Promise<void> {
   let running = true;
 
+  const isAuthed = await calendarService.isAuthenticated();
+  if (!isAuthed) {
+    clearConsole();
+    await displayLogoBanner({ text: 'LOGIN REQUIRED', palette: activeTheme });
+    console.log(chalk.yellow('⚠️  You are not currently logged in to Google Calendar.\n'));
+
+    const doLogin = await confirm({
+      message: 'Would you like to log in to Google Calendar now?',
+      default: true
+    });
+
+    if (doLogin) {
+      try {
+        await calendarService.login();
+        output.success('Successfully connected to Google Calendar!');
+        await input({ message: 'Press Enter to enter main dashboard...' });
+      } catch (err: any) {
+        output.error(`Login failed: ${err.message}`);
+        await input({ message: 'Press Enter to continue...' });
+      }
+    }
+  }
+
   while (running) {
     await renderTuiHeader(calendarService);
 
@@ -55,6 +78,7 @@ export async function startTuiSession(calendarService: CalendarService): Promise
         { name: '🔍 Search Events', value: 'search' },
         { name: '📆 View & Switch Calendars', value: 'calendars' },
         { name: '🎨 Change TUI Theme & Palette', value: 'theme' },
+        { name: '🔑 Re-authenticate / Login', value: 'login' },
         { name: '🚪 Exit TUI', value: 'exit' }
       ]
     });
@@ -357,6 +381,20 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           break;
         }
 
+        case 'login': {
+          clearConsole();
+          await displayLogoBanner({ text: 'LOGIN', palette: activeTheme });
+          try {
+            await calendarService.login();
+            output.success('Successfully connected to Google Calendar!');
+          } catch (err: any) {
+            output.error(`Login failed: ${err.message}`);
+          }
+          console.log('');
+          await input({ message: 'Press Enter to return to main menu...' });
+          break;
+        }
+
         case 'exit': {
           clearConsole();
           await displayLogoBanner({ text: 'GOODBYE', palette: activeTheme });
@@ -367,6 +405,20 @@ export async function startTuiSession(calendarService: CalendarService): Promise
       }
     } catch (err: any) {
       output.error(`Error: ${err?.message || err}`);
+      if (err?.message?.includes('not logged in') || err?.message?.includes('token')) {
+        const doLogin = await confirm({
+          message: 'Would you like to log in to Google Calendar now?',
+          default: true
+        });
+        if (doLogin) {
+          try {
+            await calendarService.login();
+            output.success('Successfully connected to Google Calendar!');
+          } catch (loginErr: any) {
+            output.error(`Login failed: ${loginErr.message}`);
+          }
+        }
+      }
       await input({ message: 'Press Enter to return to main menu...' });
     }
   }
