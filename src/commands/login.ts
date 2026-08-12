@@ -8,15 +8,13 @@ export function registerLoginCommand(program: Command, calendarService: Calendar
     .description('Connect to your Google Calendar account')
     .option('-f, --force', 'Force re-authentication and overwrite existing login session')
     .action(async (options) => {
-      if (!options.force) {
-        const isAuth = await calendarService.isAuthenticated();
-        if (isAuth) {
-          output.info('Existing session found. Re-authenticating to update credentials...');
-        }
-      }
+      const isAuth = await calendarService.isAuthenticated();
 
-      // Always clear existing tokens on login attempt
-      await calendarService.logout().catch(() => {});
+      if (isAuth && !options.force) {
+        output.info('You are already logged in to Google Calendar.');
+        output.plain('Use `gcal login --force` if you want to re-authenticate or switch accounts.\n');
+        return;
+      }
 
       output.plain('Connecting to Google Calendar...');
       try {

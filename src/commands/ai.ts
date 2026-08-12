@@ -24,6 +24,36 @@ export async function handleAiEventCreation(
   const nimService = new NvidiaNimService();
   const parsedEvent = await nimService.parseEventInput(promptText);
 
+  await processAndCreateParsedEvent(parsedEvent, promptText, calendarService, options, 'AI Generated Event (Llama 3.1 70B)');
+}
+
+export async function handleLocalEventCreation(
+  promptText: string,
+  calendarService: CalendarService,
+  options: {
+    yes?: boolean;
+    calendar?: string;
+    meet?: string | boolean;
+    with?: string;
+    attendees?: string;
+    email?: string;
+  } = {}
+): Promise<void> {
+  output.info(`Parsing with Local Natural Language Parser...`);
+
+  const nimService = new NvidiaNimService();
+  const parsedEvent = nimService.parseLocalEventInput(promptText);
+
+  await processAndCreateParsedEvent(parsedEvent, promptText, calendarService, options, 'Parsed Calendar Event (Local Natural Language)');
+}
+
+async function processAndCreateParsedEvent(
+  parsedEvent: any,
+  promptText: string,
+  calendarService: CalendarService,
+  options: any,
+  headerText: string
+): Promise<void> {
   const { title, start, end, location, description } = parsedEvent;
 
   let createMeetLink = false;
@@ -34,7 +64,7 @@ export async function handleAiEventCreation(
     if (typeof options.meet === 'string' && options.meet.trim()) {
       emailInputs.push(options.meet);
     } else if (Array.isArray(options.meet)) {
-      emailInputs.push(...options.meet.filter((e): e is string => typeof e === 'string'));
+      emailInputs.push(...options.meet.filter((e: any): e is string => typeof e === 'string'));
     }
   }
 
@@ -42,7 +72,6 @@ export async function handleAiEventCreation(
   if (options.with) emailInputs.push(options.with);
   if (options.attendees) emailInputs.push(options.attendees);
 
-  // Auto-extract any email address found directly in prompt text
   const extractedEmails = promptText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
   if (extractedEmails) {
     emailInputs.push(...extractedEmails);
@@ -53,8 +82,7 @@ export async function handleAiEventCreation(
     createMeetLink = true;
   }
 
-  // Show preview
-  output.plain(`\n${chalk.bold('AI Generated Event')}\n`);
+  output.plain(`\n${chalk.bold(headerText)}\n`);
   output.plain(chalk.bold(title));
   output.plain(`${formatHeaderDate(start)} · ${formatTime(start)}`);
   output.plain(`Duration · ${formatDuration(start, end)}`);
@@ -109,5 +137,20 @@ export function registerAiCommand(program: Command, calendarService: CalendarSer
     .action(async (promptParts, options) => {
       const promptText = promptParts.join(' ');
       await handleAiEventCreation(promptText, calendarService, options);
+    });
+
+  program
+    .command('parse <prompt...>')
+    .alias('quick')
+    .description('Create calendar events using instant local natural language parsing')
+    .option('--email <emails>', 'Attendee email(s) to invite')
+    .option('--meet [email]', 'Auto-create Google Meet link and optionally invite recipient email')
+    .option('--with <emails>', 'Comma-separated attendee emails to invite')
+    .option('--attendees <emails>', 'Comma-separated attendee emails to invite')
+    .option('--calendar <id>', 'Calendar ID or name', 'primary')
+    .option('-y, --yes', 'Bypass confirmation prompt')
+    .action(async (promptParts, options) => {
+      const promptText = promptParts.join(' ');
+      await handleLocalEventCreation(promptText, calendarService, options);
     });
 }

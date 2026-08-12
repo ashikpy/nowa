@@ -63,7 +63,7 @@ export class GoogleAuthManager {
     // 3. If credentials are missing, raise helpful configuration error
     throw new CLIError(
       'Google OAuth credentials are not configured.',
-      'Please save your Google Client ID & Secret in ~/.config/gcal/config.json\nor export GCAL_CLIENT_ID and GCAL_CLIENT_SECRET.\n\nSee README.md for step-by-step setup instructions.'
+      'Run `gcal setup` to set up your Google Client ID & Secret interactively,\nor save them to ~/.config/gcal/config.json.'
     );
   }
 

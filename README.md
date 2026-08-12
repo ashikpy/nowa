@@ -7,9 +7,10 @@ Manage Google Calendar directly from your terminal.
 ## Features
 
 - 📹 **Google Meet Auto-Creation & Multi-Recipient Invites**: Auto-generate Google Meet links and send simultaneous email invitations (`--meet`, `--email "user1@gmail.com user2@gmail.com"`).
-- ⚡ **Direct Natural Language Scheduling**: Pass prompt strings directly like `gcal "make meeting at 9:00 today" --email "user@gmail.com"`.
-- 💻 **Interactive TUI Dashboard**: Launch an interactive dashboard using `gcal tui` or `gcal --tui`.
-- 🤖 **AI Natural Language Event Creation**: Use `--ai` powered by NVIDIA NIM API (`meta/llama-3.1-70b-instruct`) to parse prompts like `gcal --ai "team sync tomorrow 3pm"`.
+- ⚡ **Direct Natural Language Scheduling**: Pass prompt strings directly like `gcal "make meeting at 9:00 today"` (Instant 0ms local execution via `chrono-node`).
+- 🖥️ **Interactive TUI Dashboard**: Launch an interactive terminal dashboard using `gcal tui` or `gcal --tui`.
+- 🤖 **Cloud AI Event Creation**: Use `--ai` powered by NVIDIA NIM API (`meta/llama-3.1-70b-instruct`) for neural language parsing.
+- ⚙️ **Interactive Setup & Diagnostics**: Guided setup wizard (`gcal setup`), system health check (`gcal status`), and factory reset (`gcal reset`).
 - 🔐 **OAuth 2.0 Authentication**: Direct & secure authentication with Google.
 - 📅 **List Today & Upcoming Events**: View `today` or `upcoming` events grouped by day.
 - ➕ **Add & Meet Commands**: Flexible command flags (`--date`, `--time`, `--duration`, `--at`, `--email`, `--meet`) or interactive prompts.
@@ -18,6 +19,22 @@ Manage Google Calendar directly from your terminal.
 - 🗓️ **Calendars List**: View all available Google Calendars for your account.
 
 ## Installation
+
+### For End-Users (Global Installation)
+
+Install directly from NPM without cloning the repo:
+
+```bash
+npm install -g @ashikpy/gcal
+```
+
+Or run directly without installing:
+
+```bash
+npx @ashikpy/gcal today
+```
+
+### For Contributors (Clone & Build)
 
 ```bash
 # Clone the repository
@@ -66,20 +83,19 @@ To use `gcal`, you need a **Client ID** and **Client Secret** from Google Cloud 
 5. Copy your **Client ID** and **Client Secret**.
 
 #### Step 5: Save Credentials to `gcal`
-Save your credentials in `~/.config/gcal/config.json` on your computer:
+Run the interactive setup wizard in your terminal:
+
+```bash
+gcal setup
+```
+
+Or manually save your credentials in `~/.config/gcal/config.json`:
 
 ```json
 {
   "clientId": "YOUR_CLIENT_ID.apps.googleusercontent.com",
   "clientSecret": "YOUR_CLIENT_SECRET"
 }
-```
-
-Or set them as environment variables in your terminal:
-
-```bash
-export GCAL_CLIENT_ID="YOUR_CLIENT_ID.apps.googleusercontent.com"
-export GCAL_CLIENT_SECRET="YOUR_CLIENT_SECRET"
 ```
 
 ## NVIDIA NIM API Key Configuration (`.env`)
@@ -89,7 +105,7 @@ export GCAL_CLIENT_SECRET="YOUR_CLIENT_SECRET"
 ### How to Get Your Free NVIDIA API Key (3-Minute Setup)
 
 1. **Sign In / Register:** Go to [build.nvidia.com](https://build.nvidia.com) and sign in with your NVIDIA account.
-2. **Generate Key:** Navigate to [build.nvidia.com/settings/api-keys](https://build.nvidia.com/settings/api-keys) (or view model `meta/llama-3.1-70b-instruct` in API catalog) and click **Get API Key** / **Generate API Key**.
+2. **Generate Key:** Navigate to [build.nvidia.com/settings/api-keys](https://build.nvidia.com/settings/api-keys) and click **Get API Key** / **Generate API Key**.
 3. **Copy Key:** Copy your key starting with `nvapi-`.
 
 ### Setting Up `.env`
@@ -106,7 +122,7 @@ Add your API key inside `.env`:
 NVIDIA_API_KEY=nvapi-your-key-here
 ```
 
-You can also set `NVIDIA_API_KEY` as an environment variable or save `"nvidiaApiKey"` inside `~/.config/gcal/config.json`.
+You can also save `"nvidiaApiKey"` inside `~/.config/gcal/config.json` via `gcal setup`.
 
 ## Authentication
 
@@ -126,19 +142,46 @@ gcal logout
 
 ## Commands & Usage
 
-### 1. Direct Natural Language Scheduling & Google Meet
+### 1. Setup, Health & Reset
+```bash
+# Interactive setup wizard to configure Google OAuth Client ID & Secret
+gcal setup
+
+# Check configuration health & account login status
+gcal status
+
+# Factory reset all local config & tokens
+gcal reset
+```
+
+### 2. Natural Language Scheduling & Google Meet
 ```bash
 # Direct natural language string with multiple email recipients
-gcal "make a meet with ash at 9:00 today" --email "user1@gmail.com user2@gmail.com person3@gmail.com"
+gcal "make a meet with ash at 9:00 today" --email "user1@gmail.com user2@gmail.com"
 
-# Using --meet with recipient email
+# Instant local natural language parsing (no API key required)
+gcal "read book tomorrow 8pm"
+
+# Subcommand alias for local parsing
+gcal parse "Team sync tomorrow 3pm to 4:30pm in Room 4B" -y
+```
+
+### 3. Cloud LLM AI Parsing (NVIDIA NIM Llama 3.1 70B)
+```bash
+# Top-level --ai option (requires NVIDIA API key in gcal setup)
+gcal --ai "Doctor appointment on Friday from 10am to 11:30am" --email "colleague@gmail.com"
+```
+
+### 4. Google Meet Auto-Creation
+```bash
+# Using --meet flag with recipient email
 gcal --meet "jessicacharlet04@gmail.com"
 
 # Dedicated meet command
 gcal meet user@example.com "Quick Sync Call"
 ```
 
-### 2. Interactive Terminal UI (TUI) Dashboard
+### 5. Interactive Terminal UI (TUI) Dashboard
 ```bash
 # Launch interactive dashboard
 gcal tui
@@ -147,7 +190,7 @@ gcal tui
 gcal --tui
 ```
 
-### 3. Today's & Upcoming Events
+### 6. Today's & Upcoming Events
 ```bash
 # Today's timeline
 gcal today
@@ -157,7 +200,7 @@ gcal upcoming
 gcal upcoming --days 14
 ```
 
-### 4. Add Event with Google Meet & Attendees
+### 7. Add Event with Flags
 ```bash
 # Add event with Google Meet link & multiple recipient emails
 gcal add "Team Sync" --at "tomorrow 3pm" --duration 1h --meet --email "user1@gmail.com user2@gmail.com"
@@ -166,16 +209,7 @@ gcal add "Team Sync" --at "tomorrow 3pm" --duration 1h --meet --email "user1@gma
 gcal add "Weekly Standup" --date tomorrow --time 09:00 -y
 ```
 
-### 5. AI Natural Language Event Creation (NVIDIA NIM)
-```bash
-# Top-level --ai option
-gcal --ai "tomo 5:00pm to 10pm" --email "colleague@gmail.com"
-
-# Sub-command ai
-gcal ai "Team sync tomorrow 3pm to 4:30pm in Room 4B"
-```
-
-### 6. Edit & Delete Events
+### 8. Edit & Delete Events
 ```bash
 # Edit using flags
 gcal edit <event-id> --title "Updated Standup" --time 09:30 --yes
@@ -184,7 +218,7 @@ gcal edit <event-id> --title "Updated Standup" --time 09:30 --yes
 gcal delete <event-id> --yes
 ```
 
-### 7. Search & List Calendars
+### 9. Search & List Calendars
 ```bash
 # Search events
 gcal search "meeting"
@@ -193,7 +227,7 @@ gcal search "meeting"
 gcal calendars
 ```
 
-### 8. Display ASCII Banner Logo
+### 10. Display ASCII Banner Logo
 ```bash
 gcal banner
 ```
@@ -210,7 +244,7 @@ Google Client (GoogleCalendarClient & GoogleAuthManager)
 Google Calendar API v3
 ```
 
-- `src/commands/`: CLI command definitions (`today`, `upcoming`, `add`, `meet`, `ai`, `tui`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
+- `src/commands/`: CLI command definitions (`setup`, `status`, `reset`, `today`, `upcoming`, `add`, `meet`, `ai`, `tui`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
 - `src/google/`: Google OAuth 2.0 authorization manager and API v3 client wrapper.
 - `src/services/`: Modular `CalendarService` interface and `GoogleCalendarService` implementation.
 - `src/ui/`: Terminal formatters, `oh-my-logo` banner styling, error handlers, and interactive prompts.
@@ -219,5 +253,3 @@ Google Calendar API v3
 ## Contributing
 
 We welcome contributions of all kinds! Check out our beginner-friendly [Contributing Guide](CONTRIBUTING.md) to get started step-by-step.
-
-
