@@ -19,6 +19,7 @@ import { registerMeetCommand } from "./commands/meet.js";
 import { registerTuiCommand, startTuiSession } from "./commands/tui.js";
 import { registerSetupCommand } from "./commands/setup.js";
 import { registerStatusCommand } from "./commands/status.js";
+import { registerResetCommand } from "./commands/reset.js";
 import { displayLogoBanner } from "./ui/banner.js";
 import { handleError } from "./ui/errors.js";
 import { output } from "./ui/output.js";
@@ -108,6 +109,7 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
   // Register CLI commands
   registerSetupCommand(program, service);
   registerStatusCommand(program, service);
+  registerResetCommand(program, service);
   registerLoginCommand(program, service);
   registerLogoutCommand(program, service);
   registerTodayCommand(program, service);
