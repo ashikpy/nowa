@@ -197,6 +197,9 @@ export function formatHeaderDate(date: Date, referenceDate: Date = new Date()): 
   if (isSameDay(date, addDays(referenceDate, 1))) {
     return `Tomorrow · ${format(date, 'MMMM d')}`;
   }
+  if (date.getFullYear() !== referenceDate.getFullYear()) {
+    return format(date, 'EEEE · MMMM d, yyyy');
+  }
   return format(date, 'EEEE · MMMM d');
 }
 
