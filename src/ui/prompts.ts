@@ -19,17 +19,21 @@ export async function promptConfirm(message: string, defaultYes = true): Promise
   });
 }
 
-export async function promptCreateEvent(initialTitle?: string): Promise<EventPromptResult> {
-  console.log('\nCreate Event\n');
+export async function promptCreateEvent(initialTitle?: string): Promise<EventPromptResult | null> {
+  console.log('\nCreate Event (type "back" to return to main menu)\n');
 
   const title = await inputPrompt({
-    message: 'Event title:',
+    message: 'Event title (or "back" to cancel):',
     default: initialTitle,
     validate: (val) => {
       if (!val || !val.trim()) return 'Event title cannot be empty.';
       return true;
     }
   });
+
+  if (title.trim().toLowerCase() === 'back' || title.trim().toLowerCase() === 'cancel') {
+    return null;
+  }
 
   const dateStr = await inputPrompt({
     message: 'Date:',
@@ -68,17 +72,21 @@ export async function promptCreateEvent(initialTitle?: string): Promise<EventPro
   };
 }
 
-export async function promptEditEvent(event: CalendarEvent): Promise<EventPromptResult> {
-  console.log('\nEdit Event\n');
+export async function promptEditEvent(event: CalendarEvent): Promise<EventPromptResult | null> {
+  console.log('\nEdit Event (type "back" to return to main menu)\n');
 
   const title = await inputPrompt({
-    message: 'Title:',
+    message: 'Title (or "back" to cancel):',
     default: event.title,
     validate: (val) => {
       if (!val || !val.trim()) return 'Event title cannot be empty.';
       return true;
     }
   });
+
+  if (title.trim().toLowerCase() === 'back' || title.trim().toLowerCase() === 'cancel') {
+    return null;
+  }
 
   const dateStr = await inputPrompt({
     message: 'Date:',

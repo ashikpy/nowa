@@ -20,7 +20,20 @@ export class NvidiaNimService {
   private defaultApiKey = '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';
 
   public parseLocalEventInput(prompt: string, referenceDate: Date = new Date()): ParsedAIEvent {
-    const parsedResults = chrono.parse(prompt, referenceDate);
+    let normalizedPrompt = prompt;
+
+    // 1. Convert o'clock + night/evening/afternoon/morning/pm/am directly
+    normalizedPrompt = normalizedPrompt.replace(/(\d{1,2})\s*['"\u2018\u2019]?\s*o\s*['"\u2018\u2019]?\s*clock\s*(?:at\s+|in\s+the\s+)?(?:night|tonight|evening|pm)/gi, '$1 PM');
+    normalizedPrompt = normalizedPrompt.replace(/(\d{1,2})\s*['"\u2018\u2019]?\s*o\s*['"\u2018\u2019]?\s*clock\s*(?:at\s+|in\s+the\s+)?afternoon/gi, '$1 PM');
+    normalizedPrompt = normalizedPrompt.replace(/(\d{1,2})\s*['"\u2018\u2019]?\s*o\s*['"\u2018\u2019]?\s*clock\s*(?:at\s+|in\s+the\s+)?morning/gi, '$1 AM');
+    normalizedPrompt = normalizedPrompt.replace(/(\d{1,2})\s*['"\u2018\u2019]?\s*o\s*['"\u2018\u2019]?\s*clock/gi, '$1:00');
+
+    // 2. Convert raw hour + time of day
+    normalizedPrompt = normalizedPrompt.replace(/(\d{1,2})\s*(?:at\s+|in\s+the\s+)?(?:night|tonight|evening)/gi, '$1 PM');
+    normalizedPrompt = normalizedPrompt.replace(/(\d{1,2})\s*(?:at\s+|in\s+the\s+)?afternoon/gi, '$1 PM');
+    normalizedPrompt = normalizedPrompt.replace(/(\d{1,2})\s*(?:at\s+|in\s+the\s+)?morning/gi, '$1 AM');
+
+    const parsedResults = chrono.parse(normalizedPrompt, referenceDate);
 
     let start: Date;
     let end: Date;
@@ -30,7 +43,17 @@ export class NvidiaNimService {
       const result = parsedResults[0];
       start = result.start.date();
       end = result.end ? result.end.date() : new Date(start.getTime() + 60 * 60 * 1000);
-      remainingText = prompt.replace(result.text, '').trim();
+
+      // Clean date/time parts from original prompt to get title
+      remainingText = prompt
+        .replace(new RegExp(result.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ')
+        .replace(/\b(?:today|tomorrow|tonight|night|evening|afternoon|morning|pm|am)\b/gi, ' ')
+        .replace(/\b(?:at|on|in|by|for|the|this|next)\b/gi, ' ')
+        .replace(/(\d{1,2})\s*['"\u2018\u2019]?\s*o\s*['"\u2018\u2019]?\s*clock/gi, ' ')
+        .replace(/['"\u2018\u2019]o\s*clock/gi, ' ')
+        .replace(/\d{1,2}(?::\d{2})?/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     } else {
       // Default to next upcoming hour if prompt doesn't specify a date
       const now = new Date(referenceDate);

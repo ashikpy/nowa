@@ -44,6 +44,10 @@ export function registerEditCommand(program: Command, calendarService: CalendarS
       if (!hasFlagUpdates) {
         // Interactive edit mode
         const result = await promptEditEvent(existing);
+        if (!result) {
+          output.info('Event update cancelled.');
+          return;
+        }
         updatedTitle = result.title;
         updatedStart = result.start;
         updatedEnd = result.end;

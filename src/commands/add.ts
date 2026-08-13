@@ -64,6 +64,10 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
       if (!titleArg && !hasExplicitDateOrTime) {
         // Full interactive prompt mode
         const result = await promptCreateEvent(titleArg);
+        if (!result) {
+          output.info('Event creation cancelled.');
+          return;
+        }
         title = result.title;
         start = result.start;
         end = result.end;

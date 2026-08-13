@@ -1,12 +1,16 @@
-import { select, input, confirm } from '@inquirer/prompts';
+import { select, search, input, confirm } from '@inquirer/prompts';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import open from 'open';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import * as os from 'node:os';
 import { CalendarService } from '../services/calendar.service.js';
 import { displayLogoBanner, SUPPORTED_PALETTES } from '../ui/banner.js';
 import { formatEventList, formatCalendarList, formatSearchResults } from '../ui/formatters.js';
 import { promptCreateEvent, promptEditEvent } from '../ui/prompts.js';
 import { handleAiEventCreation } from './ai.js';
+import { runSetupWizard } from './setup.js';
 import { output } from '../ui/output.js';
 import { parseEmails } from '../utils/validation.js';
 
@@ -36,52 +40,127 @@ async function renderTuiHeader(calendarService: CalendarService): Promise<void> 
   });
 }
 
+function isSigintError(err: any): boolean {
+  if (!err) return false;
+  return (
+    err.name === 'ExitPromptError' ||
+    String(err.message || err).includes('SIGINT') ||
+    String(err.message || err).includes('User force closed')
+  );
+}
+
+function highlightMatch(text: string, query?: string): string {
+  if (!query || !query.trim()) return text;
+  const q = query.trim();
+  const lowerText = text.toLowerCase();
+  const lowerQuery = q.toLowerCase();
+
+  const index = lowerText.indexOf(lowerQuery);
+  if (index === -1) return text;
+
+  const before = text.slice(0, index);
+  const match = text.slice(index, index + q.length);
+  const after = text.slice(index + q.length);
+
+  return `${before}${chalk.bgHex('#0284c7').white.bold(match)}${after}`;
+}
+
+function createSearchChoices<T extends string>(
+  choices: { name: string; value: T; disabled?: boolean | string }[],
+  term?: string
+) {
+  if (!term || !term.trim()) {
+    return choices;
+  }
+  const q = term.trim().toLowerCase();
+  const filtered = choices.filter(
+    (c) =>
+      c.name.toLowerCase().includes(q) ||
+      c.value.toLowerCase().includes(q)
+  );
+
+  if (filtered.length === 0) {
+    return [{ name: chalk.dim('No matching items found'), value: 'NONE' as T, disabled: true }];
+  }
+
+  return filtered.map((c) => ({
+    ...c,
+    name: highlightMatch(c.name, term)
+  }));
+}
+
+const MAIN_MENU_CHOICES = [
+  { name: '📅 Today\'s Schedule', value: 'today' },
+  { name: '🔮 Upcoming Events', value: 'upcoming' },
+  { name: '⚡ Quick AI Schedule (Natural Language)', value: 'ai' },
+  { name: '📹 Instant Google Meet Room', value: 'meet' },
+  { name: '➕ Create New Event', value: 'add' },
+  { name: '✏️  Edit Event', value: 'edit' },
+  { name: '🗑️  Delete Event', value: 'delete' },
+  { name: '🔍 Search Events', value: 'search' },
+  { name: '📆 View & Switch Calendars', value: 'calendars' },
+  { name: '📊 System & Auth Status', value: 'status' },
+  { name: '⚙️  Setup Credentials Wizard', value: 'setup' },
+  { name: '🎨 Change TUI Theme & Palette', value: 'theme' },
+  { name: '🔑 Re-authenticate / Login', value: 'login' },
+  { name: '🔒 Logout / Disconnect', value: 'logout' },
+  { name: '🔄 Reset Configuration', value: 'reset' },
+  { name: '🚪 Exit TUI', value: 'exit' }
+];
+
 export async function startTuiSession(calendarService: CalendarService): Promise<void> {
   let running = true;
 
-  const isAuthed = await calendarService.isAuthenticated();
-  if (!isAuthed) {
-    clearConsole();
-    await displayLogoBanner({ text: 'LOGIN REQUIRED', palette: activeTheme });
-    console.log(chalk.yellow('⚠️  You are not currently logged in to Google Calendar.\n'));
+  try {
+    const isAuthed = await calendarService.isAuthenticated();
+    if (!isAuthed) {
+      clearConsole();
+      await displayLogoBanner({ text: 'LOGIN REQUIRED', palette: activeTheme });
+      console.log(chalk.yellow('⚠️  You are not currently logged in to Google Calendar.\n'));
 
-    const doLogin = await confirm({
-      message: 'Would you like to log in to Google Calendar now?',
-      default: true
-    });
+      const doLogin = await confirm({
+        message: 'Would you like to log in to Google Calendar now?',
+        default: true
+      });
 
-    if (doLogin) {
-      try {
-        await calendarService.login();
-        output.success('Successfully connected to Google Calendar!');
-        await input({ message: 'Press Enter to enter main dashboard...' });
-      } catch (err: any) {
-        output.error(`Login failed: ${err.message}`);
-        await input({ message: 'Press Enter to continue...' });
+      if (doLogin) {
+        try {
+          await calendarService.login();
+          output.success('Successfully connected to Google Calendar!');
+          await input({ message: 'Press Enter to enter main dashboard...' });
+        } catch (err: any) {
+          if (isSigintError(err)) throw err;
+          output.error(`Login failed: ${err.message}`);
+          await input({ message: 'Press Enter to continue...' });
+        }
       }
+    }
+  } catch (err: any) {
+    if (isSigintError(err)) {
+      clearConsole();
+      console.log(chalk.dim('\nGoodbye! 👋\n'));
+      return;
     }
   }
 
   while (running) {
-    await renderTuiHeader(calendarService);
+    let action: string;
+    try {
+      await renderTuiHeader(calendarService);
 
-    const action = await select({
-      message: 'Select action:',
-      choices: [
-        { name: '📅 Today\'s Schedule', value: 'today' },
-        { name: '🔮 Upcoming Events', value: 'upcoming' },
-        { name: '⚡ Quick AI Schedule (Natural Language)', value: 'ai' },
-        { name: '📹 Instant Google Meet Room', value: 'meet' },
-        { name: '➕ Create New Event', value: 'add' },
-        { name: '✏️  Edit Event', value: 'edit' },
-        { name: '🗑️  Delete Event', value: 'delete' },
-        { name: '🔍 Search Events', value: 'search' },
-        { name: '📆 View & Switch Calendars', value: 'calendars' },
-        { name: '🎨 Change TUI Theme & Palette', value: 'theme' },
-        { name: '🔑 Re-authenticate / Login', value: 'login' },
-        { name: '🚪 Exit TUI', value: 'exit' }
-      ]
-    });
+      action = await search({
+        message: 'Select action (start typing to filter & highlight):',
+        source: async (term) => createSearchChoices(MAIN_MENU_CHOICES, term)
+      });
+    } catch (err: any) {
+      if (isSigintError(err)) {
+        clearConsole();
+        console.log(chalk.dim('\nGoodbye! 👋\n'));
+        running = false;
+        break;
+      }
+      continue;
+    }
 
     try {
       switch (action) {
@@ -93,26 +172,38 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           console.log('');
 
           const meetEvents = events.filter((e) => e.meetLink);
-          if (meetEvents.length > 0) {
-            const openMeet = await confirm({
-              message: 'Do you want to join a Google Meet link from today\'s schedule?',
-              default: false
-            });
-            if (openMeet) {
-              const selectedMeet = await select({
-                message: 'Select meeting to open in browser:',
-                choices: meetEvents.map((e) => ({
+          const nextAction = await search({
+            message: 'Action:',
+            source: async (term) => createSearchChoices([
+              { name: '⬅️  Back to Main Menu', value: 'BACK' },
+              ...(meetEvents.length > 0 ? [{ name: '📹 Join a Google Meet link from today', value: 'JOIN_MEET' }] : []),
+              { name: '➕ Create Event for Today', value: 'ADD' }
+            ], term)
+          });
+
+          if (nextAction === 'JOIN_MEET' && meetEvents.length > 0) {
+            const selectedMeet = await search({
+              message: 'Select meeting to open in browser:',
+              source: async (term) => createSearchChoices([
+                { name: '⬅️  Back to Main Menu', value: 'BACK' },
+                ...meetEvents.map((e) => ({
                   name: `${e.title} (${e.meetLink})`,
                   value: e.meetLink!
                 }))
-              });
-              if (selectedMeet) {
-                console.log(chalk.cyan(`Opening ${selectedMeet}...`));
-                await open(selectedMeet);
-              }
+              ], term)
+            });
+            if (selectedMeet && selectedMeet !== 'BACK') {
+              console.log(chalk.cyan(`Opening ${selectedMeet}...`));
+              await open(selectedMeet);
             }
-          } else {
-            await input({ message: 'Press Enter to return to main menu...' });
+          } else if (nextAction === 'ADD') {
+            const eventData = await promptCreateEvent();
+            if (eventData) {
+              const addMeet = await confirm({ message: 'Add Google Meet link?', default: false });
+              await calendarService.createEvent({ ...eventData, calendarId: activeCalendar, createMeetLink: addMeet });
+              output.success('Event created!');
+              await input({ message: 'Press Enter to return to main menu...' });
+            }
           }
           break;
         }
@@ -123,20 +214,64 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           const events = await calendarService.getUpcomingEvents(activeCalendar, 7);
           console.log(formatEventList(events, 'Upcoming Events (Next 7 Days)'));
           console.log('');
-          await input({ message: 'Press Enter to return to main menu...' });
+
+          const nextAction = await search({
+            message: 'Action:',
+            source: async (term) => createSearchChoices([
+              { name: '⬅️  Back to Main Menu', value: 'BACK' },
+              { name: '✏️  Edit an Event', value: 'EDIT' },
+              { name: '🗑️  Delete an Event', value: 'DELETE' }
+            ], term)
+          });
+
+          if (nextAction === 'EDIT' && events.length > 0) {
+            const selectedId = await search({
+              message: 'Select event to edit:',
+              source: async (term) => createSearchChoices([
+                { name: '⬅️  Back to Main Menu', value: 'BACK' },
+                ...events.map((e) => ({ name: `${e.title} (${e.start.toLocaleDateString()})`, value: e.id }))
+              ], term)
+            });
+            if (selectedId && selectedId !== 'BACK') {
+              const target = events.find((e) => e.id === selectedId);
+              if (target) {
+                const updated = await promptEditEvent(target);
+                if (updated) {
+                  await calendarService.updateEvent(target.id, { ...updated, calendarId: activeCalendar });
+                  output.success('Event updated!');
+                }
+              }
+            }
+          } else if (nextAction === 'DELETE' && events.length > 0) {
+            const selectedId = await search({
+              message: 'Select event to delete:',
+              source: async (term) => createSearchChoices([
+                { name: '⬅️  Back to Main Menu', value: 'BACK' },
+                ...events.map((e) => ({ name: `${e.title} (${e.start.toLocaleDateString()})`, value: e.id }))
+              ], term)
+            });
+            if (selectedId && selectedId !== 'BACK') {
+              const confirmDel = await confirm({ message: 'Delete this event?', default: false });
+              if (confirmDel) {
+                await calendarService.deleteEvent(selectedId, activeCalendar);
+                output.success('Event deleted!');
+              }
+            }
+          }
           break;
         }
 
         case 'ai': {
           clearConsole();
           await displayLogoBanner({ text: 'AI CAL', palette: activeTheme, calendarId: activeCalendar });
-          console.log(chalk.cyan('Type your request in natural language. (e.g. "Lunch with Sarah tomorrow at 1pm")'));
-          console.log('');
+          console.log(chalk.cyan('Type your request in natural language (or "back" to return).'));
+          console.log(chalk.dim('Example: "Lunch with Sarah tomorrow at 1pm"\n'));
 
-          const promptText = await input({
-            message: 'AI Prompt:',
-            validate: (val) => (val && val.trim() ? true : 'Prompt cannot be empty')
-          });
+          const promptText = await input({ message: 'AI Prompt (or "back"):', validate: (val) => (val && val.trim() ? true : 'Prompt cannot be empty') });
+
+          if (promptText.trim().toLowerCase() === 'back' || promptText.trim().toLowerCase() === 'cancel') {
+            break;
+          }
 
           const meetOption = await confirm({
             message: 'Auto-create Google Meet link for this event?',
@@ -168,8 +303,12 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           console.log('');
 
           const recipientInput = await input({
-            message: 'Recipient Email(s) (comma-separated, optional):'
+            message: 'Recipient Email(s) (optional, type "back" to return):'
           });
+
+          if (recipientInput.trim().toLowerCase() === 'back' || recipientInput.trim().toLowerCase() === 'cancel') {
+            break;
+          }
 
           const emailInputs = recipientInput ? recipientInput.split(',') : [];
           const attendees = parseEmails(emailInputs.join(','));
@@ -219,6 +358,12 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           await displayLogoBanner({ text: 'ADD EVENT', palette: activeTheme, calendarId: activeCalendar });
 
           const eventData = await promptCreateEvent();
+          if (!eventData) {
+            output.info('Event creation cancelled.');
+            await input({ message: 'Press Enter to return to main menu...' });
+            break;
+          }
+
           const addMeet = await confirm({
             message: 'Add Google Meet link to this event?',
             default: false
@@ -253,23 +398,34 @@ export async function startTuiSession(calendarService: CalendarService): Promise
             break;
           }
 
-          const selectedEventId = await select({
-            message: 'Select event to edit:',
-            choices: upcomingEvents.map((e) => ({
-              name: `${e.title} (${e.start.toLocaleDateString()} ${e.start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
-              value: e.id
-            }))
+          const selectedEventId = await search<string>({
+            message: 'Select event to edit (start typing to filter & highlight):',
+            source: async (term) => createSearchChoices([
+              { name: '⬅️  Back to Main Menu', value: 'BACK' },
+              ...upcomingEvents.map((e) => ({
+                name: `${e.title} (${e.start.toLocaleDateString()} ${e.start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
+                value: e.id
+              }))
+            ], term)
           });
+
+          if (selectedEventId === 'BACK') {
+            break;
+          }
 
           const targetEvent = upcomingEvents.find((e) => e.id === selectedEventId);
           if (targetEvent) {
             const updatedData = await promptEditEvent(targetEvent);
-            output.info('Updating event...');
-            await calendarService.updateEvent(targetEvent.id, {
-              ...updatedData,
-              calendarId: activeCalendar
-            });
-            output.success('Event updated successfully!');
+            if (updatedData) {
+              output.info('Updating event...');
+              await calendarService.updateEvent(targetEvent.id, {
+                ...updatedData,
+                calendarId: activeCalendar
+              });
+              output.success('Event updated successfully!');
+            } else {
+              output.info('Edit cancelled.');
+            }
           }
 
           console.log('');
@@ -288,13 +444,20 @@ export async function startTuiSession(calendarService: CalendarService): Promise
             break;
           }
 
-          const selectedEventId = await select({
-            message: 'Select event to delete:',
-            choices: upcomingEvents.map((e) => ({
-              name: `${e.title} (${e.start.toLocaleDateString()})`,
-              value: e.id
-            }))
+          const selectedEventId = await search<string>({
+            message: 'Select event to delete (start typing to filter & highlight):',
+            source: async (term) => createSearchChoices([
+              { name: '⬅️  Back to Main Menu', value: 'BACK' },
+              ...upcomingEvents.map((e) => ({
+                name: `${e.title} (${e.start.toLocaleDateString()})`,
+                value: e.id
+              }))
+            ], term)
           });
+
+          if (selectedEventId === 'BACK') {
+            break;
+          }
 
           const confirmDel = await confirm({
             message: 'Are you sure you want to delete this event?',
@@ -319,9 +482,13 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           await displayLogoBanner({ text: 'SEARCH', palette: activeTheme, calendarId: activeCalendar });
 
           const searchQuery = await input({
-            message: 'Search query:',
+            message: 'Search query (or "back" to return):',
             validate: (val) => (val && val.trim() ? true : 'Search term cannot be empty')
           });
+
+          if (searchQuery.trim().toLowerCase() === 'back' || searchQuery.trim().toLowerCase() === 'cancel') {
+            break;
+          }
 
           const results = await calendarService.searchEvents(searchQuery.trim(), activeCalendar);
           console.log(formatSearchResults(results, searchQuery.trim()));
@@ -340,24 +507,80 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           console.log('');
 
           if (calendars.length > 1) {
-            const switchCal = await confirm({
-              message: 'Switch active calendar for this session?',
-              default: false
-            });
-
-            if (switchCal) {
-              const selectedCal = await select<string>({
-                message: 'Select calendar:',
-                choices: calendars.map((c) => ({
+            const selectedCal = await search<string>({
+              message: 'Switch active calendar or return (start typing to filter):',
+              source: async (term) => createSearchChoices([
+                { name: '⬅️  Keep active calendar & Back', value: 'BACK' },
+                ...calendars.map((c) => ({
                   name: `${c.summary}${c.primary ? ' [Primary]' : ''} (${c.id})`,
                   value: c.id
                 }))
-              });
+              ], term)
+            });
+
+            if (selectedCal !== 'BACK') {
               activeCalendar = selectedCal;
               output.success(`Active calendar set to: ${activeCalendar}`);
             }
+          } else {
+            await input({ message: 'Press Enter to return to main menu...' });
+          }
+          break;
+        }
+
+        case 'status': {
+          clearConsole();
+          await displayLogoBanner({ text: 'STATUS', palette: activeTheme, calendarId: activeCalendar });
+
+          const configDir = path.join(os.homedir(), '.config', 'gcal');
+          const configPath = path.join(configDir, 'config.json');
+          const tokenPath = path.join(configDir, 'tokens.json');
+
+          let hasConfig = false;
+          let clientIdConfigured = false;
+          let hasNvidiaKey = false;
+
+          try {
+            const data = await fs.readFile(configPath, 'utf-8');
+            const parsed = JSON.parse(data);
+            hasConfig = true;
+            if (parsed.clientId && !parsed.clientId.includes('your-client-id')) {
+              clientIdConfigured = true;
+            }
+            if (parsed.nvidiaApiKey) {
+              hasNvidiaKey = true;
+            }
+          } catch {
+            // Config missing
           }
 
+          if (process.env.GCAL_CLIENT_ID && process.env.GCAL_CLIENT_SECRET) {
+            clientIdConfigured = true;
+          }
+          if (process.env.NVIDIA_API_KEY) {
+            hasNvidiaKey = true;
+          }
+
+          const isAuth = await calendarService.isAuthenticated().catch(() => false);
+
+          output.plain(`${chalk.bold('1. OAuth Credentials:')}  ${clientIdConfigured ? chalk.green('✔ Configured') : chalk.red('✖ Missing (Run `gcal setup`)')}`);
+          if (hasConfig) {
+            output.plain(`   ${chalk.gray(`Config file: ${configPath}`)}`);
+          }
+          output.plain(`${chalk.bold('2. Google Account:')}      ${isAuth ? chalk.green('✔ Connected & Authenticated') : chalk.yellow('⚡ Not Logged In (Run `gcal login`)')}`);
+          if (isAuth) {
+            output.plain(`   ${chalk.gray(`Tokens stored: ${tokenPath}`)}`);
+          }
+          output.plain(`${chalk.bold('3. AI Event Parser:')}     ${hasNvidiaKey ? chalk.green('✔ NVIDIA NIM API Enabled') : chalk.cyan('ℹ Using Smart Local Chrono Parser')}`);
+          console.log('');
+          await input({ message: 'Press Enter to return to main menu...' });
+          break;
+        }
+
+        case 'setup': {
+          clearConsole();
+          await displayLogoBanner({ text: 'SETUP', palette: activeTheme });
+          await runSetupWizard(calendarService);
           console.log('');
           await input({ message: 'Press Enter to return to main menu...' });
           break;
@@ -367,17 +590,21 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           clearConsole();
           await displayLogoBanner({ text: 'THEMES', palette: activeTheme, calendarId: activeCalendar });
 
-          const newPalette = await select<string>({
-            message: 'Select oh-my-logo color palette:',
-            default: activeTheme,
-            choices: SUPPORTED_PALETTES.map((p) => ({
-              name: p.label,
-              value: p.name
-            }))
+          const newPalette = await search<string>({
+            message: 'Select oh-my-logo color palette (start typing to filter):',
+            source: async (term) => createSearchChoices([
+              { name: '⬅️  Keep current theme & Back', value: 'BACK' },
+              ...SUPPORTED_PALETTES.map((p) => ({
+                name: p.label,
+                value: p.name
+              }))
+            ], term)
           });
 
-          activeTheme = newPalette;
-          output.success(`Theme updated to: ${activeTheme}`);
+          if (newPalette !== 'BACK') {
+            activeTheme = newPalette;
+            output.success(`Theme updated to: ${activeTheme}`);
+          }
           break;
         }
 
@@ -388,7 +615,48 @@ export async function startTuiSession(calendarService: CalendarService): Promise
             await calendarService.login();
             output.success('Successfully connected to Google Calendar!');
           } catch (err: any) {
+            if (isSigintError(err)) throw err;
             output.error(`Login failed: ${err.message}`);
+          }
+          console.log('');
+          await input({ message: 'Press Enter to return to main menu...' });
+          break;
+        }
+
+        case 'logout': {
+          clearConsole();
+          await displayLogoBanner({ text: 'LOGOUT', palette: activeTheme });
+          const isAuth = await calendarService.isAuthenticated();
+          if (!isAuth) {
+            output.info('You are not currently logged in.');
+          } else {
+            await calendarService.logout();
+            output.success('Successfully logged out from Google Calendar.');
+          }
+          console.log('');
+          await input({ message: 'Press Enter to return to main menu...' });
+          break;
+        }
+
+        case 'reset': {
+          clearConsole();
+          await displayLogoBanner({ text: 'RESET', palette: activeTheme });
+          const confirmReset = await confirm({
+            message: 'Are you sure you want to reset ALL gcal credentials and config?',
+            default: false
+          });
+
+          if (confirmReset) {
+            const configDir = path.join(os.homedir(), '.config', 'gcal');
+            try {
+              await calendarService.logout().catch(() => {});
+              await fs.rm(configDir, { recursive: true, force: true });
+              output.success('gcal has been completely reset.');
+            } catch (err: any) {
+              output.error(`Failed to reset configuration: ${err?.message || err}`);
+            }
+          } else {
+            output.info('Reset cancelled.');
           }
           console.log('');
           await input({ message: 'Press Enter to return to main menu...' });
@@ -404,6 +672,13 @@ export async function startTuiSession(calendarService: CalendarService): Promise
         }
       }
     } catch (err: any) {
+      if (isSigintError(err)) {
+        clearConsole();
+        console.log(chalk.dim('\nGoodbye! 👋\n'));
+        running = false;
+        break;
+      }
+
       output.error(`Error: ${err?.message || err}`);
       if (err?.message?.includes('not logged in') || err?.message?.includes('token')) {
         const doLogin = await confirm({
@@ -415,6 +690,12 @@ export async function startTuiSession(calendarService: CalendarService): Promise
             await calendarService.login();
             output.success('Successfully connected to Google Calendar!');
           } catch (loginErr: any) {
+            if (isSigintError(loginErr)) {
+              clearConsole();
+              console.log(chalk.dim('\nGoodbye! 👋\n'));
+              running = false;
+              break;
+            }
             output.error(`Login failed: ${loginErr.message}`);
           }
         }

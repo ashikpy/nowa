@@ -22,6 +22,15 @@ export function handleError(error: unknown, verbose = false): void {
   const msg = err?.message || String(error);
 
   if (
+    (error as any)?.name === 'ExitPromptError' ||
+    msg.includes('SIGINT') ||
+    msg.includes('User force closed the prompt')
+  ) {
+    console.log(chalk.dim('\nGoodbye! 👋\n'));
+    process.exit(0);
+  }
+
+  if (
     msg.includes('401') ||
     msg.toLowerCase().includes('unauthorized') ||
     msg.toLowerCase().includes('invalid credentials') ||
