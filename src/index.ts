@@ -14,7 +14,7 @@ import { registerEditCommand } from "./commands/edit.js";
 import { registerDeleteCommand } from "./commands/delete.js";
 import { registerSearchCommand } from "./commands/search.js";
 import { registerCalendarsCommand } from "./commands/calendars.js";
-import { registerAiCommand, handleAiEventCreation, handleLocalEventCreation } from "./commands/ai.js";
+import { registerAiCommand, handleNaturalLanguagePrompt } from "./commands/ai.js";
 import { registerMeetCommand } from "./commands/meet.js";
 import { registerTuiCommand, startTuiSession } from "./commands/tui.js";
 import { registerSetupCommand } from "./commands/setup.js";
@@ -55,13 +55,14 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
       if (options.tui) {
         await startTuiSession(service);
       } else if (options.ai) {
-        await handleAiEventCreation(options.ai, service, {
+        await handleNaturalLanguagePrompt(options.ai, service, {
           yes: options.yes,
           meet: options.meet,
           email: options.email,
+          ai: true,
         });
       } else if (positionalPrompt) {
-        await handleLocalEventCreation(positionalPrompt, service, {
+        await handleNaturalLanguagePrompt(positionalPrompt, service, {
           yes: options.yes,
           meet: options.meet,
           email: options.email,

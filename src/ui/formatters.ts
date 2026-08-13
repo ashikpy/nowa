@@ -1,59 +1,130 @@
 import chalk from 'chalk';
+import { format } from 'date-fns';
 import { CalendarEvent, CalendarInfo } from '../types/calendar.js';
 import { formatDuration, formatHeaderDate, formatShortDateTime, formatTime } from '../utils/dates.js';
 
 export function formatEventList(events: CalendarEvent[], title = 'Upcoming Events'): string {
   if (events.length === 0) {
-    return `${chalk.cyan('ℹ')} No events found.\n\nCreate one with:\n\n  ${chalk.green('gcal add "Meeting Title"')}`;
+    return [
+      '',
+      chalk.bold.cyan(`🗓️   ${title}`),
+      chalk.dim('─'.repeat(55)),
+      chalk.yellow('  ℹ  No events found for this view.'),
+      chalk.dim('  Create one with: ') + chalk.green('gcal add "Meeting Title"'),
+      chalk.dim('─'.repeat(55)),
+      ''
+    ].join('\n');
   }
 
   const lines: string[] = [];
-  lines.push(chalk.bold(title));
-  lines.push(chalk.dim('─'.repeat(45)));
+
+  const totalCount = events.length === 1 ? '1 event' : `${events.length} events`;
+  lines.push('');
+  lines.push(`${chalk.bold.cyan(`🗓️   ${title.toUpperCase()}`)} ${chalk.dim(`(${totalCount})`)}`);
   lines.push('');
 
-  // Group events by day header
-  const groups: { [header: string]: CalendarEvent[] } = {};
-  const headerOrder: string[] = [];
+  // Group events by Date (DD-MONTH-YYYY)
+  const dateGroups: { [dateKey: string]: CalendarEvent[] } = {};
+  const dateOrder: string[] = [];
 
   for (const event of events) {
-    const header = formatHeaderDate(event.start);
-    if (!groups[header]) {
-      groups[header] = [];
-      headerOrder.push(header);
+    const dateKey = format(event.start, 'dd-MMMM-yyyy').toUpperCase();
+    if (!dateGroups[dateKey]) {
+      dateGroups[dateKey] = [];
+      dateOrder.push(dateKey);
     }
-    groups[header].push(event);
+    dateGroups[dateKey].push(event);
   }
 
-  for (let i = 0; i < headerOrder.length; i++) {
-    const header = headerOrder[i];
-    lines.push(chalk.bold(header));
-    lines.push('');
+  const timeW = 11;
+  const titleW = 32;
+  const durW = 11;
+  const detailW = 14;
 
-    const groupEvents = groups[header];
+  const totalInnerW = timeW + 1 + titleW + 1 + durW + 1 + detailW;
+
+  for (const dateKey of dateOrder) {
+    const groupEvents = dateGroups[dateKey];
+
+    // Top border
+    lines.push(chalk.cyan('┌' + '─'.repeat(totalInnerW) + '┐'));
+    // Date Header
+    const headerStr = `  📅  ${dateKey} (${groupEvents.length} event${groupEvents.length === 1 ? '' : 's'})`;
+    lines.push(chalk.cyan('│') + chalk.bold.white(headerStr.padEnd(totalInnerW)) + chalk.cyan('│'));
+    // Header divider
+    lines.push(
+      chalk.cyan(
+        '├' +
+          '─'.repeat(timeW) +
+          '┬' +
+          '─'.repeat(titleW) +
+          '┬' +
+          '─'.repeat(durW) +
+          '┬' +
+          '─'.repeat(detailW) +
+          '┤'
+      )
+    );
+
     for (const event of groupEvents) {
       const timeStr = formatTime(event.start);
-      const durationStr = formatDuration(event.start, event.end);
-      const idBadge = chalk.dim(`(id: ${event.id})`);
+      const plainTimeCell = (' ' + timeStr).padEnd(timeW);
+      const isPM = timeStr.toUpperCase().includes('PM');
+      const timeCell = isPM
+        ? chalk.bold.magenta(plainTimeCell)
+        : chalk.bold.yellow(plainTimeCell);
 
-      lines.push(`${chalk.cyan(timeStr.padEnd(10))} ${chalk.bold(event.title)} ${idBadge}`);
-      lines.push(`${' '.repeat(11)}${chalk.dim(durationStr)}`);
+      const truncTitle =
+        event.title.length > titleW - 3
+          ? event.title.slice(0, titleW - 4) + '…'
+          : event.title;
+      const titleCell = (' ' + truncTitle).padEnd(titleW);
+
+      const durationStr = formatDuration(event.start, event.end);
+      const durCell = (' ' + durationStr).padEnd(durW);
+
+      let detailText = '';
       if (event.meetLink) {
-        lines.push(`${' '.repeat(11)}${chalk.cyan('📹 ' + event.meetLink)}`);
+        detailText = '📹 Meet';
+      } else if (event.location) {
+        detailText = `📍 ${event.location.slice(0, 8)}`;
+      } else {
+        detailText = `id: ${event.id.slice(0, 7)}`;
       }
-      if (event.attendees && event.attendees.length > 0) {
-        lines.push(`${' '.repeat(11)}${chalk.dim('👥 ' + event.attendees.join(', '))}`);
-      }
-      if (event.location) {
-        lines.push(`${' '.repeat(11)}${chalk.dim('📍 ' + event.location)}`);
-      }
-      lines.push('');
+      const detailCell = (' ' + detailText).padEnd(detailW);
+
+      lines.push(
+        chalk.cyan('│') +
+          timeCell +
+          chalk.cyan('│') +
+          chalk.bold.white(titleCell) +
+          chalk.cyan('│') +
+          chalk.dim(durCell) +
+          chalk.cyan('│') +
+          chalk.green(detailCell) +
+          chalk.cyan('│')
+      );
     }
+
+    // Bottom border
+    lines.push(
+      chalk.cyan(
+        '└' +
+          '─'.repeat(timeW) +
+          '┴' +
+          '─'.repeat(titleW) +
+          '┴' +
+          '─'.repeat(durW) +
+          '┴' +
+          '─'.repeat(detailW) +
+          '┘'
+      )
+    );
+    lines.push('');
   }
 
-  lines.push(chalk.dim('─'.repeat(45)));
-  const countStr = events.length === 1 ? '1 event' : `${events.length} events`;
-  lines.push(chalk.dim(countStr));
+  lines.push(chalk.dim('💡 Tip: Run ') + chalk.cyan('gcal list --all') + chalk.dim(' to view all upcoming events.'));
+  lines.push('');
 
   return lines.join('\n');
 }
@@ -115,32 +186,118 @@ export function formatEventSummary(event: {
   return lines.join('\n');
 }
 
-export function formatSearchResults(events: CalendarEvent[], query: string): string {
-  if (events.length === 0) {
-    return `${chalk.cyan('ℹ')} No events found for "${query}".`;
+export function formatEventDetailsCard(event: CalendarEvent): string {
+  const lines: string[] = [];
+  const labelWidth = 17;
+  const maxContentWidth = 65;
+  const totalInnerW = labelWidth + 1 + maxContentWidth;
+
+  const truncTitle = event.title.length > 45 ? event.title.slice(0, 42) + '...' : event.title;
+  const headerTitle = ` 📌  ${truncTitle}`;
+  const idStr = `id: ${event.id.slice(0, 10)} `;
+  const spaceCount = Math.max(1, totalInnerW - headerTitle.length - idStr.length);
+  const spacePad = ' '.repeat(spaceCount);
+
+  lines.push('');
+  lines.push(chalk.cyan('┌' + '─'.repeat(totalInnerW) + '┐'));
+  lines.push(
+    chalk.cyan('│') +
+      chalk.bold.white(headerTitle) +
+      spacePad +
+      chalk.dim(idStr) +
+      chalk.cyan('│')
+  );
+  lines.push(chalk.cyan('├' + '─'.repeat(labelWidth) + '┬' + '─'.repeat(maxContentWidth) + '┤'));
+
+  const addRow = (label: string, value: string, valueColorFn: (s: string) => string = chalk.white) => {
+    const labelCell = (' ' + label).padEnd(labelWidth);
+    const maxValLen = maxContentWidth - 2;
+
+    const rawLines = value.split(/\r?\n/);
+    const valLines: string[] = [];
+
+    for (const rawLine of rawLines) {
+      const trimmed = rawLine.trimEnd();
+      if (!trimmed) {
+        valLines.push('');
+        continue;
+      }
+
+      const words = trimmed.split(' ');
+      let currentLine = '';
+
+      for (const w of words) {
+        if (!w) continue;
+        if ((currentLine + (currentLine ? ' ' : '') + w).length <= maxValLen) {
+          currentLine += (currentLine ? ' ' : '') + w;
+        } else {
+          if (currentLine) {
+            valLines.push(currentLine);
+          }
+          currentLine = w;
+        }
+      }
+      if (currentLine) {
+        valLines.push(currentLine);
+      }
+    }
+
+    if (valLines.length === 0) valLines.push('');
+
+    for (let i = 0; i < valLines.length; i++) {
+      const lCell = i === 0 ? labelCell : ' '.repeat(labelWidth);
+      const vCell = (' ' + valLines[i]).padEnd(maxContentWidth);
+      lines.push(
+        chalk.cyan('│') +
+          chalk.bold.cyan(lCell) +
+          chalk.cyan('│') +
+          valueColorFn(vCell) +
+          chalk.cyan('│')
+      );
+    }
+  };
+
+  const dateTimeStr = `${formatShortDateTime(event.start)} – ${formatTime(event.end)} (${formatDuration(event.start, event.end)})`;
+  addRow('📅  Date & Time', dateTimeStr, chalk.bold.yellow);
+
+  if (event.meetLink) {
+    addRow('📹  Google Meet', event.meetLink, chalk.cyan);
   }
 
-  const lines: string[] = [];
-  lines.push(chalk.bold(`Search results for "${query}"`));
+  if (event.attendees && event.attendees.length > 0) {
+    addRow('👥  Attendees', event.attendees.join(', '), chalk.green);
+  }
+
+  if (event.location) {
+    addRow('📍  Location', event.location, chalk.white);
+  }
+
+  if (event.description) {
+    addRow('📝  Description', event.description, chalk.white);
+  }
+
+  lines.push(chalk.cyan('└' + '─'.repeat(labelWidth) + '┴' + '─'.repeat(maxContentWidth) + '┘'));
   lines.push('');
 
-  events.forEach((event, index) => {
-    lines.push(`${chalk.cyan(`${index + 1}.`)} ${chalk.bold(event.title)} ${chalk.dim(`(id: ${event.id})`)}`);
-    lines.push(`   ${chalk.dim(formatShortDateTime(event.start))}`);
-    if (event.meetLink) {
-      lines.push(`   ${chalk.cyan('📹 ' + event.meetLink)}`);
-    }
-    if (event.attendees && event.attendees.length > 0) {
-      lines.push(`   ${chalk.dim('👥 ' + event.attendees.join(', '))}`);
-    }
-    if (event.location) {
-      lines.push(`   ${chalk.dim('📍 ' + event.location)}`);
-    }
-    lines.push('');
-  });
-
-  const countStr = events.length === 1 ? '1 result' : `${events.length} results`;
-  lines.push(chalk.dim(countStr));
-
   return lines.join('\n');
+}
+
+export function formatSearchResults(events: CalendarEvent[], query: string): string {
+  if (events.length === 0) {
+    return [
+      '',
+      chalk.bold.cyan(`🔍   SEARCH RESULTS FOR "${query.toUpperCase()}"`),
+      chalk.dim('─'.repeat(55)),
+      chalk.yellow(`  ℹ  No events found matching "${query}".`),
+      chalk.dim('─'.repeat(55)),
+      ''
+    ].join('\n');
+  }
+
+  if (events.length === 1) {
+    const header = chalk.bold.cyan(`🔍   SEARCH RESULT FOR "${query.toUpperCase()}"`);
+    return `${header}\n${formatEventDetailsCard(events[0])}`;
+  }
+
+  return formatEventList(events, `SEARCH RESULTS FOR "${query.toUpperCase()}"`);
 }
