@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { CalendarService } from '../services/calendar.service.js';
 import { displayLogoBanner, SUPPORTED_PALETTES } from '../ui/banner.js';
-import { formatEventList, formatCalendarList, formatSearchResults } from '../ui/formatters.js';
+import { formatEventList, formatCalendarList, formatSearchResults, formatMonthCalendarGrid, formatDayTimelineBar, formatHelpShortcutCheatSheet } from '../ui/formatters.js';
 import { promptCreateEvent, promptEditEvent } from '../ui/prompts.js';
 import { handleAiEventCreation } from './ai.js';
 import { runSetupWizard } from './setup.js';
@@ -92,6 +92,8 @@ function createSearchChoices<T extends string>(
 const MAIN_MENU_CHOICES = [
   { name: '📅 Today\'s Schedule', value: 'today' },
   { name: '🔮 Upcoming Events', value: 'upcoming' },
+  { name: '🗓️  Visual Month & Week Grid', value: 'grid' },
+  { name: '📊 Day Schedule & Free/Busy Bar', value: 'timeline' },
   { name: '⚡ Quick AI Schedule (Natural Language)', value: 'ai' },
   { name: '📹 Instant Google Meet Room', value: 'meet' },
   { name: '➕ Create New Event', value: 'add' },
@@ -99,6 +101,7 @@ const MAIN_MENU_CHOICES = [
   { name: '🗑️  Delete Event', value: 'delete' },
   { name: '🔍 Search Events', value: 'search' },
   { name: '📆 View & Switch Calendars', value: 'calendars' },
+  { name: '❓ Keyboard Shortcuts & Help', value: 'help' },
   { name: '📊 System & Auth Status', value: 'status' },
   { name: '⚙️  Setup Credentials Wizard', value: 'setup' },
   { name: '🎨 Change TUI Theme & Palette', value: 'theme' },
@@ -168,6 +171,7 @@ export async function startTuiSession(calendarService: CalendarService): Promise
           clearConsole();
           await displayLogoBanner({ text: 'TODAY', palette: activeTheme, calendarId: activeCalendar });
           const events = await calendarService.getTodayEvents(activeCalendar);
+          console.log(formatDayTimelineBar(events));
           console.log(formatEventList(events, "Today's Timeline"));
           console.log('');
 
@@ -205,6 +209,56 @@ export async function startTuiSession(calendarService: CalendarService): Promise
               await input({ message: 'Press Enter to return to main menu...' });
             }
           }
+          break;
+        }
+
+        case 'grid': {
+          let targetDate = new Date();
+          let viewingGrid = true;
+          while (viewingGrid) {
+            clearConsole();
+            await displayLogoBanner({ text: 'MONTH GRID', palette: activeTheme, calendarId: activeCalendar });
+            const monthEvents = await calendarService.getUpcomingEvents(activeCalendar, 60);
+            console.log(formatMonthCalendarGrid(targetDate, monthEvents));
+
+            const gridChoice = await search({
+              message: 'Month Navigation:',
+              source: async (term) => createSearchChoices([
+                { name: '⬅️  Back to Main Menu', value: 'BACK' },
+                { name: '◀️  Previous Month', value: 'PREV' },
+                { name: '▶️  Next Month', value: 'NEXT' },
+                { name: '📌 Jump to Current Month', value: 'TODAY' }
+              ], term)
+            });
+
+            if (gridChoice === 'PREV') {
+              targetDate = new Date(targetDate.getFullYear(), targetDate.getMonth() - 1, 1);
+            } else if (gridChoice === 'NEXT') {
+              targetDate = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 1);
+            } else if (gridChoice === 'TODAY') {
+              targetDate = new Date();
+            } else {
+              viewingGrid = false;
+            }
+          }
+          break;
+        }
+
+        case 'timeline': {
+          clearConsole();
+          await displayLogoBanner({ text: 'SCHEDULE BAR', palette: activeTheme, calendarId: activeCalendar });
+          const events = await calendarService.getTodayEvents(activeCalendar);
+          console.log(formatDayTimelineBar(events));
+          console.log(formatEventList(events, "Today's Schedule"));
+          await input({ message: 'Press Enter to return to main menu...' });
+          break;
+        }
+
+        case 'help': {
+          clearConsole();
+          await displayLogoBanner({ text: 'HELP', palette: activeTheme, calendarId: activeCalendar });
+          console.log(formatHelpShortcutCheatSheet());
+          await input({ message: 'Press Enter to return to main menu...' });
           break;
         }
 

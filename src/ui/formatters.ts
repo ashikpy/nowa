@@ -301,3 +301,188 @@ export function formatSearchResults(events: CalendarEvent[], query: string): str
 
   return formatEventList(events, `SEARCH RESULTS FOR "${query.toUpperCase()}"`);
 }
+
+export function formatMonthCalendarGrid(date: Date, events: CalendarEvent[]): string {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const monthName = format(date, 'MMMM yyyy').toUpperCase();
+
+  const firstDayIndex = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const now = new Date();
+  const isCurrentMonth = now.getFullYear() === year && now.getMonth() === month;
+  const todayDate = now.getDate();
+
+  // Count events per day
+  const dayEventCounts: { [day: number]: number } = {};
+  for (const event of events) {
+    if (event.start.getFullYear() === year && event.start.getMonth() === month) {
+      const d = event.start.getDate();
+      dayEventCounts[d] = (dayEventCounts[d] || 0) + 1;
+    }
+  }
+
+  const lines: string[] = [];
+  const colWidth = 7;
+  const totalInnerW = colWidth * 7 + 6; // 55 chars inside border
+
+  lines.push('');
+  lines.push(chalk.cyan('┌' + '─'.repeat(totalInnerW) + '┐'));
+
+  // Visual padding for header line (emoji 📅 takes 2 terminal columns)
+  const headerTitle = `  📅 ${monthName}`;
+  const headerVisLen = 5 + monthName.length; // 2 spaces + 2 emoji cols + 1 space + monthName
+  const padRightLen = Math.max(1, totalInnerW - headerVisLen);
+  const headerLineStr = headerTitle + ' '.repeat(padRightLen);
+
+  lines.push(chalk.cyan('│') + chalk.bold.white(headerLineStr) + chalk.cyan('│'));
+  lines.push(chalk.cyan('├' + ('─'.repeat(colWidth) + '┬').repeat(6) + '─'.repeat(colWidth) + '┤'));
+
+  // Day headers
+  const daysOfWeek = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const dayHeaderRow = daysOfWeek.map((d) => chalk.bold.cyan(` ${d.padStart(4).padEnd(5)} `)).join(chalk.cyan('│'));
+  lines.push(chalk.cyan('│') + dayHeaderRow + chalk.cyan('│'));
+  lines.push(chalk.cyan('├' + ('─'.repeat(colWidth) + '┼').repeat(6) + '─'.repeat(colWidth) + '┤'));
+
+  let isFirstRow = true;
+  let currentDay = 1;
+
+  while (currentDay <= daysInMonth) {
+    const rowCells: string[] = [];
+    for (let col = 0; col < 7; col++) {
+      if ((isFirstRow && col < firstDayIndex) || currentDay > daysInMonth) {
+        rowCells.push(' '.repeat(colWidth));
+      } else {
+        const isToday = isCurrentMonth && currentDay === todayDate;
+        const count = dayEventCounts[currentDay] || 0;
+
+        let numStr = String(currentDay).padStart(2);
+        if (count > 0) {
+          numStr += `•`;
+        } else {
+          numStr += ' ';
+        }
+
+        const cellStr = ` ${numStr}   `;
+        let cellContent = cellStr;
+
+        if (isToday) {
+          cellContent = chalk.bgCyan.black.bold(cellStr);
+        } else if (count > 0) {
+          cellContent = chalk.bold.yellow(cellStr);
+        } else {
+          cellContent = chalk.dim(cellStr);
+        }
+
+        rowCells.push(cellContent);
+        currentDay++;
+      }
+    }
+
+    isFirstRow = false;
+    lines.push(chalk.cyan('│') + rowCells.join(chalk.cyan('│')) + chalk.cyan('│'));
+
+    if (currentDay <= daysInMonth) {
+      lines.push(chalk.cyan('├' + ('─'.repeat(colWidth) + '┼').repeat(6) + '─'.repeat(colWidth) + '┤'));
+    } else {
+      lines.push(chalk.cyan('└' + ('─'.repeat(colWidth) + '┴').repeat(6) + '─'.repeat(colWidth) + '┘'));
+    }
+  }
+
+  lines.push('');
+  lines.push(
+    chalk.dim('Legend: ') +
+      chalk.bgCyan.black.bold(' Today ') +
+      '  ' +
+      chalk.yellow.bold(' 15• ') +
+      chalk.dim(' Day with Events')
+  );
+  lines.push('');
+
+  return lines.join('\n');
+}
+
+export function formatDayTimelineBar(events: CalendarEvent[]): string {
+  const lines: string[] = [];
+  const hours = Array.from({ length: 13 }, (_, i) => i + 8); // 8 AM (8) to 8 PM (20)
+
+  // Map events to active hour slots
+  const busyHours = new Set<number>();
+  for (const event of events) {
+    const startH = event.start.getHours();
+    const endH = Math.max(startH + 1, event.end.getHours());
+    for (let h = startH; h < endH; h++) {
+      busyHours.add(h);
+    }
+  }
+
+  const hourLabels = hours.map((h) => {
+    const period = h >= 12 ? 'p' : 'a';
+    const displayH = h % 12 === 0 ? 12 : h % 12;
+    return String(displayH).padStart(2, '0') + period;
+  });
+
+  const slotBlocks = hours.map((h) => {
+    if (busyHours.has(h)) {
+      return chalk.bold.yellow(' ■ ');
+    }
+    return chalk.dim(' · ');
+  });
+
+  const labelRow = hourLabels.map((l) => l.padEnd(4)).join('');
+  const slotRow = slotBlocks.join(' ') + ' ';
+
+  const innerW = 52; // exact character width for 13 slots
+
+  lines.push('');
+  lines.push(chalk.bold.cyan('📊  TODAY\'S TIME BLOCK SCHEDULE (08:00 - 20:00)'));
+  lines.push(chalk.cyan('┌' + '─'.repeat(innerW + 2) + '┐'));
+  lines.push(chalk.cyan('│ ') + chalk.bold.white(labelRow) + chalk.cyan(' │'));
+  lines.push(chalk.cyan('│ ') + slotRow + chalk.cyan(' │'));
+  lines.push(chalk.cyan('└' + '─'.repeat(innerW + 2) + '┘'));
+  lines.push(
+    '  ' +
+      chalk.bold.yellow('■') +
+      ' Scheduled Event (Busy)    ' +
+      chalk.dim('·') +
+      ' Free Slot'
+  );
+  lines.push('');
+
+  return lines.join('\n');
+}
+
+export function formatHelpShortcutCheatSheet(): string {
+  const lines: string[] = [];
+  const width = 60;
+
+  lines.push(chalk.cyan('┌' + '─'.repeat(width) + '┐'));
+  lines.push(
+    chalk.cyan('│') +
+      chalk.bold.white(' ❓  GCAL TUI KEYBOARD SHORTCUTS & NAVIGATION CHEAT SHEET').padEnd(width) +
+      chalk.cyan('│')
+  );
+  lines.push(chalk.cyan('├' + '─'.repeat(width) + '┤'));
+
+  const addHotkey = (key: string, desc: string) => {
+    const kCell = chalk.bold.yellow(`  ${key.padEnd(16)}`);
+    const dCell = desc.padEnd(width - 18);
+    lines.push(chalk.cyan('│') + kCell + chalk.dim(dCell) + chalk.cyan('│'));
+  };
+
+  addHotkey('↑ / ↓ or j / k', 'Navigate up/down through menu items');
+  addHotkey('Enter', 'Select current highlighted menu choice');
+  addHotkey('Start typing', 'Instantly filter & search menu items');
+  addHotkey('Ctrl + C', 'Back to previous view / Exit TUI');
+  addHotkey('n', 'Shortcut: Quick AI Natural Language scheduling');
+  addHotkey('t', 'Shortcut: View Today\'s Schedule');
+  addHotkey('u', 'Shortcut: View Upcoming Events');
+  addHotkey('m', 'Shortcut: Open Visual Month Calendar Grid');
+
+  lines.push(chalk.cyan('└' + '─'.repeat(width) + '┘'));
+  lines.push('');
+
+  return lines.join('\n');
+}
+
