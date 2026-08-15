@@ -46,7 +46,67 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
     )
     .option("--email <emails...>", "Attendee email(s) to invite (supports multiple space or comma-separated emails)")
     .option("-y, --yes", "Bypass confirmation prompt")
-    .action(async (promptParts, options) => {
+    .option("--no-logo", "Disable oh-my-logo ASCII banner display");
+
+  program.hook("preAction", async (thisCommand, actionCommand) => {
+    const opts = thisCommand.opts();
+    if (opts.logo === false) {
+      return;
+    }
+
+    const cmdName = actionCommand.name();
+
+    // Skip preAction banner display for commands/modes that handle their own logo
+    if (cmdName === "tui" || cmdName === "banner") {
+      return;
+    }
+
+    // For root program action (cmdName === "gcal"), check if it's launching interactive TUI
+    if (cmdName === "gcal") {
+      const rootOpts = actionCommand.opts();
+      const rawArgs = process.argv.slice(2);
+      const isDefaultTui =
+        rootOpts.tui ||
+        (!rootOpts.ai &&
+          rootOpts.meet === undefined &&
+          rootOpts.email === undefined &&
+          rawArgs.length === 0);
+      if (isDefaultTui) {
+        return;
+      }
+    }
+
+    // Map command names to banner text and subtitle
+    const BANNER_MAP: Record<string, { text: string; subtitle: string }> = {
+      today: { text: "TODAY", subtitle: "List events for today" },
+      upcoming: { text: "UPCOMING", subtitle: "List upcoming events" },
+      list: { text: "EVENTS", subtitle: "List calendar events" },
+      add: { text: "ADD EVENT", subtitle: "Add new event to calendar" },
+      edit: { text: "EDIT EVENT", subtitle: "Edit existing calendar event" },
+      delete: { text: "DELETE", subtitle: "Delete event from calendar" },
+      search: { text: "SEARCH", subtitle: "Search calendar events" },
+      calendars: { text: "CALENDARS", subtitle: "List available calendars" },
+      ai: { text: "AI CAL", subtitle: "Natural language AI calendar assistant" },
+      meet: { text: "MEET", subtitle: "Auto-create Google Meet event" },
+      setup: { text: "SETUP", subtitle: "Configure API credentials" },
+      status: { text: "STATUS", subtitle: "Check connection & auth status" },
+      reset: { text: "RESET", subtitle: "Reset credentials and settings" },
+      login: { text: "LOGIN", subtitle: "Authenticate with Google" },
+      logout: { text: "LOGOUT", subtitle: "Disconnect Google account" },
+      gcal: { text: "GCAL", subtitle: "Google Calendar Terminal" },
+    };
+
+    const config = BANNER_MAP[cmdName] || {
+      text: "GCAL",
+      subtitle: "Google Calendar Terminal",
+    };
+    await displayLogoBanner({
+      text: config.text,
+      subtitle: config.subtitle,
+    });
+  });
+
+  program.action(async (promptParts, options) => {
       const positionalPrompt =
         Array.isArray(promptParts) && promptParts.length > 0
           ? promptParts.join(" ")
