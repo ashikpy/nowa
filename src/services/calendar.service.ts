@@ -10,6 +10,7 @@ export interface CalendarService {
   login(): Promise<void>;
   logout(): Promise<void>;
   isAuthenticated(): Promise<boolean>;
+  hasCredentialsConfig?(): Promise<boolean>;
 
   listCalendars(): Promise<CalendarInfo[]>;
 

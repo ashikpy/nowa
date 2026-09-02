@@ -3,7 +3,7 @@ import { symbols } from './output.js';
 import { CLIError } from '../utils/errors.js';
 
 export function handleError(error: unknown, verbose = false): void {
-  const isDebug = verbose || process.env.DEBUG === 'gcal' || process.env.DEBUG === '*';
+  const isDebug = verbose || process.env.DEBUG === 'nowa' || process.env.DEBUG === 'gcal' || process.env.DEBUG === '*';
 
   if (error instanceof CLIError) {
     console.error(`\n${symbols.error} ${chalk.red(error.message)}`);
@@ -38,10 +38,10 @@ export function handleError(error: unknown, verbose = false): void {
     msg.toLowerCase().includes('invalid_grant')
   ) {
     console.error(`\n${symbols.error} ${chalk.red('Your Google Calendar authentication session is invalid or expired.')}`);
-    console.error(`\n${chalk.dim('Please re-authenticate by running:\n\n  gcal login')}`);
+    console.error(`\n${chalk.dim('Please re-authenticate by running:\n\n  nowa login --force')}`);
   } else if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
     console.error(`\n${symbols.error} ${chalk.red('The requested event or calendar was not found.')}`);
-    console.error(`\n${chalk.dim('Run:\n\n  gcal list')}`);
+    console.error(`\n${chalk.dim('Run:\n\n  nowa list')}`);
   } else if (msg.includes('ENOTFOUND') || msg.includes('ECONNREFUSED') || msg.toLowerCase().includes('fetch failed')) {
     console.error(`\n${symbols.error} ${chalk.red('Unable to connect to Google Calendar servers.')}`);
     console.error(`\n${chalk.dim('Please check your internet connection and try again.')}`);

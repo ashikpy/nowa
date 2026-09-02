@@ -1,11 +1,12 @@
 {
-  "name": "@ashikpy/gcal",
+  "name": "@ashikpy/nowa",
   "version": "1.1.0",
-  "description": "Manage Google Calendar directly from your terminal",
+  "description": "Nowa: Manage Google Calendar directly from your terminal",
   "main": "dist/index.js",
   "type": "module",
   "bin": {
-    "gcal": "dist/index.js"
+    "nowa": "dist/index.js",
+    "nowa-cli": "dist/index.js"
   },
   "files": [
     "dist",
@@ -16,13 +17,16 @@
     "prepublishOnly": "npm run build",
     "prepare": "npm run build",
     "start": "tsx src/index.ts",
+    "nowa": "tsx src/index.ts",
     "gcal": "tsx src/index.ts"
   },
   "keywords": [
+    "nowa",
     "gcal",
     "google-calendar",
     "cli",
-    "terminal"
+    "terminal",
+    "calendar-tui"
   ],
   "author": "Jessica Charlet",
   "license": "MIT",

@@ -10,12 +10,14 @@ export function registerResetCommand(program: Command, calendarService: Calendar
     .command('reset')
     .description('Reset all stored credentials, tokens, and configuration to start from scratch')
     .action(async () => {
-      const configDir = path.join(os.homedir(), '.config', 'gcal');
+      const configDir = path.join(os.homedir(), '.config', 'nowa');
+      const legacyConfigDir = path.join(os.homedir(), '.config', 'gcal');
       try {
         await calendarService.logout().catch(() => {});
         await fs.rm(configDir, { recursive: true, force: true });
-        output.success('gcal has been completely reset. All stored credentials and tokens have been removed.');
-        output.plain('Run `gcal setup` whenever you are ready to configure gcal again.\n');
+        await fs.rm(legacyConfigDir, { recursive: true, force: true });
+        output.success('nowa has been completely reset. All stored credentials and tokens have been removed.');
+        output.plain('Run `nowa setup` whenever you are ready to configure nowa again.\n');
       } catch (err: any) {
         output.error(`Failed to reset configuration directory: ${err?.message || err}`);
       }

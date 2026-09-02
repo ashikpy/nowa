@@ -20,33 +20,37 @@ export class GoogleAuthManager {
   private configDir: string;
   private tokenPath: string;
   private configPath: string;
+  private legacyConfigDir: string;
   private oauth2Client: OAuth2Client | null = null;
 
   constructor(config?: AuthConfig) {
-    this.configDir = config?.configDir || path.join(os.homedir(), '.config', 'gcal');
+    this.configDir = config?.configDir || path.join(os.homedir(), '.config', 'nowa');
+    this.legacyConfigDir = path.join(os.homedir(), '.config', 'gcal');
     this.tokenPath = path.join(this.configDir, 'tokens.json');
     this.configPath = path.join(this.configDir, 'config.json');
   }
 
   public async getCredentialsConfig(): Promise<{ clientId: string; clientSecret: string }> {
-    // 1. Config file ~/.config/gcal/config.json
-    try {
-      const data = await fs.readFile(this.configPath, 'utf-8');
-      const parsed = JSON.parse(data);
-      if (
-        parsed.clientId &&
-        parsed.clientSecret &&
-        !parsed.clientId.includes('your-client-id')
-      ) {
-        return { clientId: parsed.clientId, clientSecret: parsed.clientSecret };
+    // 1. Config file ~/.config/nowa/config.json or fallback ~/.config/gcal/config.json
+    for (const confPath of [this.configPath, path.join(this.legacyConfigDir, 'config.json')]) {
+      try {
+        const data = await fs.readFile(confPath, 'utf-8');
+        const parsed = JSON.parse(data);
+        if (
+          parsed.clientId &&
+          parsed.clientSecret &&
+          !parsed.clientId.includes('your-client-id')
+        ) {
+          return { clientId: parsed.clientId, clientSecret: parsed.clientSecret };
+        }
+      } catch {
+        // Ignore if file doesn't exist
       }
-    } catch {
-      // Ignore if file doesn't exist
     }
 
     // 2. Environment variables (ignoring template/placeholder strings)
-    const envClientId = process.env.GCAL_CLIENT_ID;
-    const envClientSecret = process.env.GCAL_CLIENT_SECRET;
+    const envClientId = process.env.NOWA_CLIENT_ID || process.env.GCAL_CLIENT_ID;
+    const envClientSecret = process.env.NOWA_CLIENT_SECRET || process.env.GCAL_CLIENT_SECRET;
 
     if (
       envClientId &&
@@ -63,7 +67,7 @@ export class GoogleAuthManager {
     // 3. If credentials are missing, raise helpful configuration error
     throw new CLIError(
       'Google OAuth credentials are not configured.',
-      'Run `gcal setup` to set up your Google Client ID & Secret interactively,\nor save them to ~/.config/gcal/config.json.'
+      'Run `nowa setup` to set up your Google Client ID & Secret interactively,\nor save them to ~/.config/nowa/config.json.'
     );
   }
 
@@ -78,7 +82,7 @@ export class GoogleAuthManager {
     const tokens = await this.loadTokens();
     if (!tokens || (!tokens.access_token && !tokens.refresh_token)) {
       throw new AuthenticationError(
-        'You are not logged in to Google Calendar. Please run `gcal login` to connect your account.'
+        'You are not logged in to Google Calendar. Please run `nowa login` to connect your account.'
       );
     }
 
@@ -92,6 +96,15 @@ export class GoogleAuthManager {
 
     this.oauth2Client = client;
     return client;
+  }
+
+  public async hasCredentialsConfig(): Promise<boolean> {
+    try {
+      const { clientId, clientSecret } = await this.getCredentialsConfig();
+      return !!(clientId && clientSecret);
+    } catch {
+      return false;
+    }
   }
 
   public async isAuthenticated(): Promise<boolean> {
@@ -201,12 +214,15 @@ export class GoogleAuthManager {
   }
 
   private async loadTokens(): Promise<Credentials | null> {
-    try {
-      const data = await fs.readFile(this.tokenPath, 'utf-8');
-      return JSON.parse(data) as Credentials;
-    } catch {
-      return null;
+    for (const tokPath of [this.tokenPath, path.join(this.legacyConfigDir, 'tokens.json')]) {
+      try {
+        const data = await fs.readFile(tokPath, 'utf-8');
+        return JSON.parse(data) as Credentials;
+      } catch {
+        // Ignore
+      }
     }
+    return null;
   }
 
   private async saveTokens(tokens: Credentials): Promise<void> {

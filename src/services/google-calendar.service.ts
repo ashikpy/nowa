@@ -32,6 +32,10 @@ export class GoogleCalendarService implements CalendarService {
     return this.authManager.isAuthenticated();
   }
 
+  public async hasCredentialsConfig(): Promise<boolean> {
+    return this.authManager.hasCredentialsConfig();
+  }
+
   public async listCalendars(): Promise<CalendarInfo[]> {
     const rawCalendars = await this.calendarClient.listCalendars();
     return rawCalendars.map((item) => ({

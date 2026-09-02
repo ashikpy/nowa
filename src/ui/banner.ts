@@ -22,7 +22,7 @@ export async function renderLogoBanner(options: {
   filled?: boolean;
   blockFont?: BlockFont;
 } = {}): Promise<void> {
-  const text = options.text || 'GCAL';
+  const text = options.text || 'NOWA';
   const palette = options.palette || 'sunset';
   const filled = options.filled !== false;
 
@@ -47,7 +47,7 @@ export async function displayLogoBanner(options: {
   calendarId?: string;
   todayCount?: number;
 } = {}): Promise<void> {
-  const text = options.text || 'GCAL';
+  const text = options.text || 'NOWA';
   const palette = options.palette || 'sunset';
 
   await renderLogoBanner({

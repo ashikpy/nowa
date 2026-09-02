@@ -30,9 +30,9 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
   const service = calendarService || new GoogleCalendarService();
 
   program
-    .name("gcal")
-    .description("Manage Google Calendar from your terminal")
-    .version("1.0.0")
+    .name("nowa")
+    .description("Nowa: Manage Google Calendar directly from your terminal")
+    .version("1.1.0")
     .argument("[prompt...]", "Natural language prompt to parse with AI")
     .option("--verbose", "Enable detailed error output and stack traces")
     .option("--tui", "Launch interactive oh-my-logo Terminal User Interface")
@@ -61,8 +61,8 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
       return;
     }
 
-    // For root program action (cmdName === "gcal"), check if it's launching interactive TUI
-    if (cmdName === "gcal") {
+    // For root program action (cmdName === "nowa" or "gcal"), check if it's launching interactive TUI
+    if (cmdName === "nowa" || cmdName === "gcal") {
       const rootOpts = actionCommand.opts();
       const rawArgs = process.argv.slice(2);
       const isDefaultTui =
@@ -93,12 +93,13 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
       reset: { text: "RESET", subtitle: "Reset credentials and settings" },
       login: { text: "LOGIN", subtitle: "Authenticate with Google" },
       logout: { text: "LOGOUT", subtitle: "Disconnect Google account" },
-      gcal: { text: "GCAL", subtitle: "Google Calendar Terminal" },
+      nowa: { text: "NOWA", subtitle: "Nowa · Google Calendar Terminal" },
+      gcal: { text: "NOWA", subtitle: "Nowa · Google Calendar Terminal" },
     };
 
     const config = BANNER_MAP[cmdName] || {
-      text: "GCAL",
-      subtitle: "Google Calendar Terminal",
+      text: "NOWA",
+      subtitle: "Nowa · Google Calendar Terminal",
     };
     await displayLogoBanner({
       text: config.text,
@@ -244,11 +245,4 @@ async function main() {
   await runCLI();
 }
 
-if (
-  process.argv[1] &&
-  (process.argv[1].endsWith("index.ts") ||
-    process.argv[1].endsWith("index.js") ||
-    process.argv[1].includes("gcal"))
-) {
-  main().catch((err) => handleError(err));
-}
+main().catch((err) => handleError(err));

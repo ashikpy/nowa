@@ -8,12 +8,27 @@ export function registerLoginCommand(program: Command, calendarService: Calendar
     .description('Connect to your Google Calendar account')
     .option('-f, --force', 'Force re-authentication and overwrite existing login session')
     .action(async (options) => {
-      const isAuth = await calendarService.isAuthenticated();
+      let isAuth = await calendarService.isAuthenticated();
 
       if (isAuth && !options.force) {
-        output.info('You are already logged in to Google Calendar.');
-        output.plain('Use `gcal login --force` if you want to re-authenticate or switch accounts.\n');
-        return;
+        try {
+          await calendarService.getTodayEvents();
+          output.info('You are already logged in to Google Calendar and your session is active.');
+          output.plain('Use `nowa login --force` if you want to re-authenticate or switch accounts.\n');
+          return;
+        } catch (err: any) {
+          const msg = err?.message || String(err);
+          if (
+            msg.includes('invalid_grant') ||
+            msg.includes('401') ||
+            msg.toLowerCase().includes('unauthorized') ||
+            msg.toLowerCase().includes('invalid credentials')
+          ) {
+            output.warning('Your saved login session has expired or been revoked. Re-authenticating now...\n');
+          } else {
+            throw err;
+          }
+        }
       }
 
       output.plain('Connecting to Google Calendar...');

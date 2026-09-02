@@ -20,7 +20,11 @@ export class NvidiaNimService {
   private defaultApiKey = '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';
 
   public parseLocalEventInput(prompt: string, referenceDate: Date = new Date()): ParsedAIEvent {
-    let normalizedPrompt = prompt;
+    let normalizedPrompt = prompt
+      .replace(/\bat\s+starting\s+from\b/gi, 'from')
+      .replace(/\bstarting\s+from\b/gi, 'from')
+      .replace(/\bstarting\s+at\b/gi, 'at')
+      .replace(/\b(\d{1,2})\s*to\s*(\d{1,2})\s*(am|pm)\b/gi, '$1$3 to $2$3');
 
     // 1. Convert o'clock + night/evening/afternoon/morning/pm/am directly
     normalizedPrompt = normalizedPrompt.replace(/(\d{1,2})\s*['"\u2018\u2019]?\s*o\s*['"\u2018\u2019]?\s*clock\s*(?:at\s+|in\s+the\s+)?(?:night|tonight|evening|pm)/gi, '$1 PM');
@@ -37,18 +41,18 @@ export class NvidiaNimService {
 
     let start: Date;
     let end: Date;
-    let remainingText = prompt;
+    let remainingText = normalizedPrompt;
 
     if (parsedResults && parsedResults.length > 0) {
       const result = parsedResults[0];
       start = result.start.date();
       end = result.end ? result.end.date() : new Date(start.getTime() + 60 * 60 * 1000);
 
-      // Clean date/time parts from original prompt to get title
-      remainingText = prompt
-        .replace(new RegExp(result.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ')
+      // Clean date/time parts from normalized prompt to get title
+      remainingText = normalizedPrompt
+        .replace(result.text, ' ')
         .replace(/\b(?:today|tomorrow|tonight|night|evening|afternoon|morning|pm|am)\b/gi, ' ')
-        .replace(/\b(?:at|on|in|by|for|the|this|next)\b/gi, ' ')
+        .replace(/\b(?:at\s+starting\s+from|starting\s+from|starting\s+at|at|on|in|by|for|the|this|next|from|to)\b/gi, ' ')
         .replace(/(\d{1,2})\s*['"\u2018\u2019]?\s*o\s*['"\u2018\u2019]?\s*clock/gi, ' ')
         .replace(/['"\u2018\u2019]o\s*clock/gi, ' ')
         .replace(/\d{1,2}(?::\d{2})?/g, ' ')
@@ -136,6 +140,7 @@ export class NvidiaNimService {
     await this.loadEnv();
 
     const envKey =
+      process.env.NOWA_NVIDIA_API_KEY ||
       process.env.NVIDIA_API_KEY ||
       process.env.NIM_API_KEY ||
       process.env.GCAL_NVIDIA_API_KEY;
@@ -144,15 +149,17 @@ export class NvidiaNimService {
       return envKey.trim();
     }
 
-    try {
-      const configPath = path.join(os.homedir(), '.config', 'gcal', 'config.json');
-      const data = await fs.readFile(configPath, 'utf-8');
-      const parsed = JSON.parse(data);
-      if (parsed.nvidiaApiKey && typeof parsed.nvidiaApiKey === 'string' && parsed.nvidiaApiKey.trim().length > 0) {
-        return parsed.nvidiaApiKey.trim();
+    for (const confDir of ['nowa', 'gcal']) {
+      try {
+        const configPath = path.join(os.homedir(), '.config', confDir, 'config.json');
+        const data = await fs.readFile(configPath, 'utf-8');
+        const parsed = JSON.parse(data);
+        if (parsed.nvidiaApiKey && typeof parsed.nvidiaApiKey === 'string' && parsed.nvidiaApiKey.trim().length > 0) {
+          return parsed.nvidiaApiKey.trim();
+        }
+      } catch {
+        // Config error ignored
       }
-    } catch {
-      // Config error ignored
     }
 
     return null;
@@ -160,14 +167,14 @@ export class NvidiaNimService {
 
   public async parseEventInput(prompt: string, referenceDate: Date = new Date()): Promise<ParsedAIEvent> {
     if (!prompt || !prompt.trim()) {
-      throw new CLIError('Prompt cannot be empty. Example: gcal --ai "tomo 5:00pm to 10pm"');
+      throw new CLIError('Prompt cannot be empty. Example: nowa --ai "tomorrow 5:00pm to 10pm"');
     }
 
     const apiKey = await this.resolveApiKey();
     if (!apiKey) {
       throw new CLIError(
         'NVIDIA API key is not configured for AI mode.',
-        'Run `gcal setup` to add your NVIDIA API key, or use direct local parsing:\n  gcal "read book tomorrow 8pm"'
+        'Run `nowa setup` to add your NVIDIA API key, or use direct local parsing:\n  nowa "read book tomorrow 8pm"'
       );
     }
 

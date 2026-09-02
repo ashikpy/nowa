@@ -1,6 +1,6 @@
-# Contributing to `gcal` 🚀
+# Contributing to `nowa` 🚀
 
-Welcome! We are thrilled that you want to contribute to `gcal`. 
+Welcome! We are thrilled that you want to contribute to `nowa`. 
 
 Whether you are fixing a typo, adding a feature, or writing your very first open-source pull request, this guide will walk you through every single step in plain, simple language. No prior experience with Google Cloud APIs required!
 
@@ -33,13 +33,13 @@ Before you start, make sure you have the following installed on your computer:
 
 ## Step 1: Setting Up Google Cloud Console
 
-Because `gcal` connects to real Google Calendar accounts, you need your own Google OAuth Client ID and Secret for testing. Follow these steps:
+Because `nowa` connects to real Google Calendar accounts, you need your own Google OAuth Client ID and Secret for testing. Follow these steps:
 
 ### 1.1 Create a Google Cloud Project
 1. Open [Google Cloud Console](https://console.cloud.google.com/).
 2. Sign in with your Google account.
 3. Click on the project dropdown at the top navigation bar and click **"New Project"**.
-4. Name your project (e.g., `My-gcal-Dev`) and click **Create**.
+4. Name your project (e.g., `nowa-dev`) and click **Create**.
 
 ### 1.2 Enable the Google Calendar API
 1. In the search bar at the top, search for **"Google Calendar API"**.
@@ -47,10 +47,10 @@ Because `gcal` connects to real Google Calendar accounts, you need your own Goog
 3. Click the blue **ENABLE** button.
 
 ### 1.3 Configure the OAuth Consent Screen
-1. On the left sidebar, click **APIs & Services > OAuth consent screen**.
+1. On the left sidebar, click **APIs & Services > OAuth consent screen** (or **Google Auth Platform**).
 2. Select **External** and click **Create**.
 3. Fill in basic information:
-   - **App name**: `gcal-dev`
+   - **App name**: `nowa-dev`
    - **User support email**: Choose your email address.
    - **Developer contact information**: Choose your email address.
 4. Click **Save and Continue**.
@@ -62,7 +62,7 @@ Because `gcal` connects to real Google Calendar accounts, you need your own Goog
 1. On the left sidebar, click **APIs & Services > Credentials**.
 2. At the top, click **+ CREATE CREDENTIALS** > **OAuth client ID**.
 3. Under **Application type**, choose **Desktop app**.
-4. Name it `gcal-cli-dev` and click **Create**.
+4. Name it `nowa-cli-dev` and click **Create**.
 5. A popup will display your **Client ID** and **Client Secret**. Keep this window open or copy both strings!
 
 ---
@@ -70,12 +70,12 @@ Because `gcal` connects to real Google Calendar accounts, you need your own Goog
 ## Step 2: Setting Up Your Local Codebase
 
 ### 2.1 Fork & Clone
-1. Click the **Fork** button at the top-right of the `gcal` GitHub repository page.
+1. Click the **Fork** button at the top-right of the `nowa` GitHub repository page.
 2. Clone your fork to your computer:
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/gcal.git
-cd gcal
+git clone https://github.com/YOUR-USERNAME/nowa.git
+cd nowa
 ```
 
 ### 2.2 Install Dependencies
@@ -89,19 +89,19 @@ npm install
 
 ## Step 3: Configuring Local OAuth Credentials
 
-Create a configuration file on your computer so `gcal` uses your new Google Client ID & Secret.
+Create a configuration file on your computer so `nowa` uses your new Google Client ID & Secret.
 
-1. Create a directory named `.config/gcal` in your user home folder:
+1. Create a directory named `.config/nowa` in your user home folder:
 
 ```bash
 # macOS / Linux
-mkdir -p ~/.config/gcal
+mkdir -p ~/.config/nowa
 
 # Windows (Command Prompt)
-mkdir %USERPROFILE%\.config\gcal
+mkdir %USERPROFILE%\.config\nowa
 ```
 
-2. Create a file named `config.json` inside `~/.config/gcal/` with your Client ID and Client Secret:
+2. Create a file named `config.json` inside `~/.config/nowa/` with your Client ID and Client Secret:
 
 ```json
 {
@@ -122,25 +122,25 @@ A browser window will pop up asking for permission to access your calendar. Clic
 
 ## Step 4: Understanding the Codebase Architecture
 
-`gcal` keeps code clean and modular. Here is where files live:
+`nowa` keeps code clean and modular. Here is where files live:
 
 ```text
-gcal/
+nowa/
 ├── src/
 │   ├── commands/             # Individual CLI command definitions
-│   │   ├── today.ts          # Handles `gcal today`
-│   │   ├── upcoming.ts       # Handles `gcal upcoming`
-│   │   ├── add.ts            # Handles `gcal add`
-│   │   ├── edit.ts           # Handles `gcal edit`
-│   │   ├── delete.ts         # Handles `gcal delete`
-│   │   ├── search.ts         # Handles `gcal search`
-│   │   └── calendars.ts      # Handles `gcal calendars`
+│   │   ├── today.ts          # Handles `nowa today`
+│   │   ├── upcoming.ts       # Handles `nowa upcoming`
+│   │   ├── add.ts            # Handles `nowa add`
+│   │   ├── edit.ts           # Handles `nowa edit`
+│   │   ├── delete.ts         # Handles `nowa delete`
+│   │   ├── search.ts         # Handles `nowa search`
+│   │   └── calendars.ts      # Handles `nowa calendars`
 │   ├── google/               # Low-level Google API & OAuth handlers
 │   │   ├── auth.ts           # Browser OAuth login server & token storage
 │   │   └── calendar.ts       # Google Calendar API v3 API requests
 │   ├── services/             # Core business logic layer
 │   │   ├── calendar.service.ts         # Service interface definition
-│   │   └── google-calendar.service.ts  # Converts Google API data to gcal models
+│   │   └── google-calendar.service.ts  # Converts Google API data to nowa models
 │   ├── ui/                   # Terminal user interface
 │   │   ├── formatters.ts     # Colors, date headers, tables, chalk styling
 │   │   └── output.ts         # Success, error, warning log helpers
@@ -152,7 +152,7 @@ gcal/
 
 ## Step 5: How to Add a New Command
 
-Let's walk through an example of adding a new CLI command `gcal ping`.
+Let's walk through an example of adding a new CLI command `nowa ping`.
 
 ### 1. Create a new command file in `src/commands/ping.ts`:
 
@@ -170,7 +170,7 @@ export function registerPingCommand(program: Command, calendarService: CalendarS
       if (isAuth) {
         output.success('Connection active! Google Calendar is authenticated.');
       } else {
-        output.warning('Not connected. Run `gcal login` to authenticate.');
+        output.warning('Not connected. Run `nowa login` to authenticate.');
       }
     });
 }
@@ -229,22 +229,22 @@ git commit -m "feat: add ping command to check auth status"
 git push origin feature/my-cool-feature
 ```
 
-4. Go to `https://github.com/jessicacharlet/gcal` on GitHub and click **"Compare & pull request"**.
+4. Go to `https://github.com/jessicacharlet/nowa` on GitHub and click **"Compare & pull request"**.
 5. Write a short description of what your PR does and submit! 🎉
 
 ---
 
 ## ❓ Troubleshooting Common Issues
 
-### Issue: `Error 401: invalid_client` when running `gcal login`
-- **Cause 1**: The Client ID or Secret in `~/.config/gcal/config.json` doesn't match Google Cloud Console.
-- **Cause 2**: Environment variables `GCAL_CLIENT_ID` or `GCAL_CLIENT_SECRET` were set with placeholder text in your terminal shell. Clear them by running `unset GCAL_CLIENT_ID GCAL_CLIENT_SECRET`.
+### Issue: `Error 401: invalid_client` when running `nowa login`
+- **Cause 1**: The Client ID or Secret in `~/.config/nowa/config.json` doesn't match Google Cloud Console.
+- **Cause 2**: Environment variables `NOWA_CLIENT_ID` or `NOWA_CLIENT_SECRET` were set with placeholder text in your terminal shell. Clear them by running `unset NOWA_CLIENT_ID NOWA_CLIENT_SECRET`.
 
-### Issue: `Access blocked: gcal-dev has not completed the Google verification process`
+### Issue: `Access blocked: nowa-dev has not completed the Google verification process`
 - **Fix**: Make sure your Google email address is added under **Test Users** in the Google Cloud Console **OAuth consent screen** tab.
 
 ### Issue: `fish: Unknown command: unset`
-- **Fix**: In Fish Shell, use `set -e GCAL_CLIENT_ID` and `set -e GCAL_CLIENT_SECRET` instead of `unset`.
+- **Fix**: In Fish Shell, use `set -e NOWA_CLIENT_ID` and `set -e NOWA_CLIENT_SECRET` instead of `unset`.
 
 ---
 
