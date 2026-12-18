@@ -4,7 +4,22 @@ All notable changes to nowa are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and nowa uses
 [Semantic Versioning](https://semver.org/).
 
-## [2.0.0] - Unreleased
+## [2.0.1] - 2026-12-18
+
+### Fixed
+
+- `nowa add "coffee with Maya tomorrow 4pm"` and `nowa meet "design sync friday
+  11am"` now read the date, time and place from the title. Before, they created
+  the event today at 9:00 AM (or right away, for `meet`) and kept the time in
+  the title.
+- nowa starts about four times faster (0.4 s instead of 1.7 s for most
+  commands): the Google API client, the banner library and date-fns load only
+  what is needed.
+- `nowa setup` lists every step a new user needs, including enabling the Google
+  Calendar API and the "unverified app" screen at login, and opens the Calendar
+  API page.
+
+## [2.0.0] - 2026-12-18
 
 ### Breaking changes
 

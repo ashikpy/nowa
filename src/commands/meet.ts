@@ -7,7 +7,8 @@ import { printEventPreview, printSavedEvent } from '../ui/preview.js';
 import { parseDateTime, parseDurationMinutes, instantMeetingWindow } from '../utils/dates.js';
 import { validateTitle, parseEmails, isValidEmail } from '../utils/validation.js';
 import { resolveCalendarId } from '../utils/resolve.js';
-import { addMinutes } from 'date-fns';
+import { addMinutes } from 'date-fns/addMinutes';
+import { parseNaturalEvent } from '../utils/nl-parser.js';
 
 /**
  * Shared flow for creating a Google Meet event: preview, confirm, create, print.
@@ -99,9 +100,16 @@ export function registerMeetCommand(program: Command, calendarService: CalendarS
       const attendees = parseEmails(emailInputs);
       const calendarId = await resolveCalendarId(calendarService, options.calendar);
 
+      let title = titleParts.join(' ').trim() || undefined;
       let start: Date | undefined;
       let end: Date | undefined;
-      if (options.at || options.date || options.time) {
+      const parsed = title && !(options.at || options.date || options.time) ? parseNaturalEvent(title) : undefined;
+      if (parsed && !parsed.timeGuessed) {
+        // "nowa meet design sync friday 11am": read the date and time from the title
+        title = parsed.title;
+        start = parsed.start;
+        end = options.duration ? addMinutes(start, parseDurationMinutes(options.duration)) : parsed.end;
+      } else if (options.at || options.date || options.time) {
         const dateTimeStr = options.at || `${options.date || 'today'} ${options.time || '09:00'}`;
         start = parseDateTime(dateTimeStr);
         end = addMinutes(start, parseDurationMinutes(options.duration || '1h'));
@@ -112,7 +120,7 @@ export function registerMeetCommand(program: Command, calendarService: CalendarS
       }
 
       await createMeetEvent(calendarService, {
-        title: titleParts.join(' ').trim() || undefined,
+        title,
         attendees,
         start,
         end,

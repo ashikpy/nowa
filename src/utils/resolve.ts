@@ -1,4 +1,5 @@
-import { addDays, subDays } from 'date-fns';
+import { addDays } from 'date-fns/addDays';
+import { subDays } from 'date-fns/subDays';
 import { CalendarService } from '../services/calendar.service.js';
 import { CalendarEvent } from '../types/calendar.js';
 import { EventNotFoundError, ValidationError } from './errors.js';

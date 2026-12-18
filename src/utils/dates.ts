@@ -1,17 +1,15 @@
-import {
-  addDays,
-  addMinutes,
-  setHours,
-  setMinutes,
-  setSeconds,
-  setMilliseconds,
-  format,
-  isSameDay,
-  parse,
-  isValid,
-  differenceInMinutes,
-  differenceInCalendarDays
-} from 'date-fns';
+import { addDays } from 'date-fns/addDays';
+import { addMinutes } from 'date-fns/addMinutes';
+import { setHours } from 'date-fns/setHours';
+import { setMinutes } from 'date-fns/setMinutes';
+import { setSeconds } from 'date-fns/setSeconds';
+import { setMilliseconds } from 'date-fns/setMilliseconds';
+import { format } from 'date-fns/format';
+import { isSameDay } from 'date-fns/isSameDay';
+import { parse } from 'date-fns/parse';
+import { isValid } from 'date-fns/isValid';
+import { differenceInMinutes } from 'date-fns/differenceInMinutes';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import * as chrono from 'chrono-node';
 import { ValidationError } from './errors.js';
 

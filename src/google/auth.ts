@@ -1,4 +1,3 @@
-import { google } from 'googleapis';
 import type { OAuth2Client, Credentials } from 'google-auth-library';
 import * as http from 'node:http';
 import * as fs from 'node:fs/promises';
@@ -10,6 +9,12 @@ import { AuthenticationError, CLIError } from '../utils/errors.js';
 import { escapeHtml } from '../ui/text.js';
 
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** Loads googleapis only when Google is actually called: it adds about a second to start-up. */
+async function newOAuth2Client(clientId: string, clientSecret: string, redirectUri: string): Promise<OAuth2Client> {
+  const { google } = await import('googleapis');
+  return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+}
 
 const SCOPES = ['https://www.googleapis.com/auth/calendar'];
 
@@ -80,7 +85,7 @@ export class GoogleAuthManager {
     }
 
     const { clientId, clientSecret } = await this.getCredentialsConfig();
-    const client = new google.auth.OAuth2(clientId, clientSecret, 'http://localhost:3000/oauth2callback');
+    const client = await newOAuth2Client(clientId, clientSecret, 'http://localhost:3000/oauth2callback');
 
     const tokens = await this.loadTokens();
     if (!tokens || (!tokens.access_token && !tokens.refresh_token)) {
@@ -170,7 +175,7 @@ export class GoogleAuthManager {
 
           const port = (server.address() as any)?.port || 3000;
           const redirectUri = `http://localhost:${port}/oauth2callback`;
-          const client = new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+          const client = await newOAuth2Client(clientId, clientSecret, redirectUri);
 
           const { tokens } = await client.getToken(code);
           await this.saveTokens(tokens);
@@ -203,7 +208,7 @@ export class GoogleAuthManager {
         const port = typeof address === 'object' && address ? address.port : 3000;
         const redirectUri = `http://localhost:${port}/oauth2callback`;
 
-        const client = new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+        const client = await newOAuth2Client(clientId, clientSecret, redirectUri);
         const authUrl = client.generateAuthUrl({
           access_type: 'offline',
           scope: SCOPES,

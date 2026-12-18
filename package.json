@@ -1,6 +1,6 @@
 {
   "name": "@ashikpy/nowa",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Nowa: Manage Google Calendar directly from your terminal",
   "main": "dist/index.js",
   "type": "module",

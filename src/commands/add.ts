@@ -6,7 +6,8 @@ import { printEventPreview, printSavedEvent } from '../ui/preview.js';
 import { parseDateTime, parseDurationMinutes } from '../utils/dates.js';
 import { validateTitle, parseEmails } from '../utils/validation.js';
 import { resolveCalendarId } from '../utils/resolve.js';
-import { addMinutes } from 'date-fns';
+import { addMinutes } from 'date-fns/addMinutes';
+import { parseNaturalEvent } from '../utils/nl-parser.js';
 
 /** Collects attendee emails from --meet [emails], --email, --with and --attendees. */
 export function collectAttendees(options: any): { createMeetLink: boolean; attendees: string[] } {
@@ -45,7 +46,7 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
     .option('--location <place>', 'Event location')
     .option('--description <text>', 'Event description')
     .option('-y, --yes', 'Skip the confirmation prompt')
-    .action(async (titleArg, options) => {
+    .action(async (titleArg, options, command: Command) => {
       const calendarId = await resolveCalendarId(calendarService, options.calendar);
 
       let title: string;
@@ -71,6 +72,18 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
         allDay = !!result.allDay;
         location = result.location;
         description = result.description;
+      } else if (titleArg && !hasExplicitDateOrTime && !parseNaturalEvent(titleArg).timeGuessed) {
+        // "nowa add lunch with Sam tomorrow 1pm": read the date and time from the title
+        const parsed = parseNaturalEvent(titleArg);
+        title = validateTitle(parsed.title);
+        start = parsed.start;
+        end = command.getOptionValueSource('duration') === 'cli'
+          ? addMinutes(start, parseDurationMinutes(options.duration))
+          : parsed.end;
+        location = location ?? parsed.location;
+        for (const email of parsed.emails ?? []) {
+          if (!attendees.includes(email)) attendees.push(email);
+        }
       } else {
         title = validateTitle(titleArg || (attendees.length > 0 ? `Meeting with ${attendees[0]}` : 'New Event'));
 
@@ -84,7 +97,7 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
         }
 
         if (!hasExplicitDateOrTime) {
-          output.info('No date or time given: using today at 9:00 AM. Use --at "tomorrow 3pm" to choose.');
+          output.info('No date or time found: using today at 9:00 AM. Add one to the title or use --at "tomorrow 3pm".');
         }
 
         start = parseDateTime(dateTimeStr);

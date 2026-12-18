@@ -1,4 +1,4 @@
-import { google, calendar_v3 } from 'googleapis';
+import type { calendar_v3 } from 'googleapis';
 import { GoogleAuthManager } from './auth.js';
 import {
   EventNotFoundError,
@@ -75,6 +75,8 @@ export class GoogleCalendarClient {
 
   private async getCalendarApi(): Promise<calendar_v3.Calendar> {
     const auth = await this.authManager.getOAuth2Client();
+    // Loaded here, not at start-up: googleapis adds about a second to every command
+    const { google } = await import('googleapis');
     return google.calendar({ version: 'v3', auth });
   }
 

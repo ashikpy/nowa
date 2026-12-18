@@ -7,7 +7,9 @@ import { parseDateTime, parseDurationMinutes, combineEditDateTime } from '../uti
 import { validateTitle } from '../utils/validation.js';
 import { resolveCalendarId, resolveEvent } from '../utils/resolve.js';
 import { UpdateEventInput } from '../types/calendar.js';
-import { addDays, addMinutes, differenceInCalendarDays } from 'date-fns';
+import { addDays } from 'date-fns/addDays';
+import { addMinutes } from 'date-fns/addMinutes';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import chalk from 'chalk';
 
 export function registerEditCommand(program: Command, calendarService: CalendarService): void {

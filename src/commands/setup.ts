@@ -24,16 +24,20 @@ function renderSetupInstructionsBox(innerWidth = 62): string {
 
   const lines = [
     top,
-    padLine(chalk.bold.white('🚀 HOW TO GET FREE GOOGLE OAUTH CREDENTIALS (30s):')),
+    padLine(chalk.bold.white('One-time Google setup (about 10 minutes)')),
     sep,
-    padLine('1. Go to Google Cloud Console:'),
-    padLine('   ' + chalk.bold.yellow('https://console.cloud.google.com/apis/credentials')),
-    padLine('2. Click ' + chalk.bold.white('"+ CREATE CREDENTIALS"') + ' ➔ ' + chalk.bold.white('"OAuth client ID"')),
-    padLine('3. Select Application type: ' + chalk.bold.green('"Desktop App"') + ' (name it ' + chalk.bold.cyan('"nowa"') + ')'),
-    padLine('4. Copy and paste your Client ID & Secret below!'),
+    padLine('In Google Cloud Console ' + chalk.bold.yellow('console.cloud.google.com') + ':'),
+    padLine('1. Create a project (any name, e.g. ' + chalk.bold.cyan('nowa') + ').'),
+    padLine('2. APIs & Services, Library: enable ' + chalk.bold.white('Google Calendar API') + '.'),
+    padLine('3. OAuth consent screen: choose ' + chalk.bold.white('External') + ', add your email,'),
+    padLine('   then click ' + chalk.bold.white('Publish app') + ' (or you are logged out weekly).'),
+    padLine('4. Credentials, Create credentials, ' + chalk.bold.white('OAuth client ID') + ','),
+    padLine('   application type ' + chalk.bold.green('Desktop app') + '.'),
+    padLine('5. Paste the Client ID and Client secret below.'),
     sep,
-    padLine(chalk.dim('Tip: in "OAuth consent screen", click "Publish app" so Google')),
-    padLine(chalk.dim('does not log you out every 7 days (Testing mode does).')),
+    padLine(chalk.dim('At login Google says it "hasn\'t verified this app". That is')),
+    padLine(chalk.dim('expected for your own app: click Advanced, then Go to nowa.')),
+    padLine(chalk.dim('Full guide: github.com/ashikpy/nowa#oauth-20-configuration')),
     bot
   ];
 
@@ -42,7 +46,7 @@ function renderSetupInstructionsBox(innerWidth = 62): string {
 
 export async function runSetupWizard(calendarService?: CalendarService): Promise<boolean> {
   console.log('\n' + chalk.bold.cyan('⚙️   nowa Interactive Setup Wizard (Bring Your Own Credentials)'));
-  console.log(chalk.dim('Configure your personal Google OAuth Desktop credentials in 30 seconds.\n'));
+  console.log(chalk.dim('nowa talks to Google with your own OAuth client, so your data stays between you and Google.\n'));
 
   console.log(renderSetupInstructionsBox() + '\n');
 
@@ -52,8 +56,10 @@ export async function runSetupWizard(calendarService?: CalendarService): Promise
   });
 
   if (shouldOpenBrowser) {
-    console.log(chalk.cyan('Opening https://console.cloud.google.com/apis/credentials in your browser...\n'));
-    await open('https://console.cloud.google.com/apis/credentials').catch(() => {});
+    // The Calendar API page also offers to create a project, so it is the right first stop
+    const url = 'https://console.cloud.google.com/apis/library/calendar-json.googleapis.com';
+    console.log(chalk.cyan(`Opening ${url} in your browser...\n`));
+    await open(url).catch(() => {});
   }
 
   const configDir = path.join(os.homedir(), '.config', 'nowa');

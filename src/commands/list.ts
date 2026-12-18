@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { addDays } from 'date-fns';
+import { addDays } from 'date-fns/addDays';
 import { CalendarService } from '../services/calendar.service.js';
 import { formatEventList } from '../ui/formatters.js';
 import { output } from '../ui/output.js';

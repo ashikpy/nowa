@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import { format } from 'date-fns';
+import { format } from 'date-fns/format';
 import { CalendarEvent, CalendarInfo } from '../types/calendar.js';
 import { formatEventDuration, formatEventTime, formatHeaderDate, formatShortDateTime, formatTime } from '../utils/dates.js';
 import { shortEventId } from '../utils/resolve.js';

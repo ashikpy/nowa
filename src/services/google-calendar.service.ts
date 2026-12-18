@@ -1,5 +1,9 @@
-import { calendar_v3 } from 'googleapis';
-import { startOfDay, endOfDay, addDays, subDays, format } from 'date-fns';
+import type { calendar_v3 } from 'googleapis';
+import { startOfDay } from 'date-fns/startOfDay';
+import { endOfDay } from 'date-fns/endOfDay';
+import { addDays } from 'date-fns/addDays';
+import { subDays } from 'date-fns/subDays';
+import { format } from 'date-fns/format';
 import { parseLocalDate } from '../utils/dates.js';
 import { CalendarService } from './calendar.service.js';
 import { GoogleAuthManager } from '../google/auth.js';

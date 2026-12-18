@@ -1,5 +1,10 @@
 import * as chrono from 'chrono-node';
-import { startOfDay, endOfDay, addDays, format, setHours, setMinutes } from 'date-fns';
+import { startOfDay } from 'date-fns/startOfDay';
+import { endOfDay } from 'date-fns/endOfDay';
+import { addDays } from 'date-fns/addDays';
+import { format } from 'date-fns/format';
+import { setHours } from 'date-fns/setHours';
+import { setMinutes } from 'date-fns/setMinutes';
 import { Command } from 'commander';
 import { CalendarService } from '../services/calendar.service.js';
 import { CalendarEvent } from '../types/calendar.js';

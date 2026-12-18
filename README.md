@@ -1,21 +1,28 @@
 # nowa
 
-Manage Google Calendar directly from your terminal.
+[![npm](https://img.shields.io/npm/v/@ashikpy/nowa)](https://www.npmjs.com/package/@ashikpy/nowa)
+[![CI](https://github.com/ashikpy/nowa/actions/workflows/ci.yml/badge.svg)](https://github.com/ashikpy/nowa/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`nowa` is a fast, responsive command-line client and interactive TUI built with Node.js, TypeScript, Commander, `oh-my-logo` ASCII styling, and the official Google Calendar API.
+Google Calendar in your terminal. Type what you mean in plain English, and nowa books it.
+
+![nowa demo: listing today's events, adding an event in plain English, creating a Google Meet and rescheduling](https://raw.githubusercontent.com/ashikpy/nowa/main/docs/demo.gif)
+
+```bash
+npm install -g @ashikpy/nowa
+nowa setup        # one-time Google setup, about 10 minutes
+nowa today
+nowa add "lunch with Sam friday 1pm at Cafe Rio"
+```
 
 ## Features
 
-- 📹 **Google Meet Auto-Creation & Multi-Recipient Invites**: Auto-generate Google Meet links and send simultaneous email invitations (`--meet`, `--email "user1@gmail.com user2@gmail.com"`).
-- ⚡ **Direct Natural Language Scheduling**: Pass prompt strings directly like `nowa "make meeting at 9:00 today"` (Instant 0ms local execution via `chrono-node`).
-- 🖥️ **Interactive TUI Dashboard**: Launch an interactive terminal dashboard using `nowa tui` or `nowa --tui`.
-- ⚙️ **Interactive Setup & Diagnostics**: Guided setup wizard (`nowa setup`), system health check (`nowa status`), and factory reset (`nowa reset`).
-- 🔐 **OAuth 2.0 Authentication**: Direct & secure authentication with Google.
-- 📅 **List Today & Upcoming Events**: View `today` or `upcoming` events grouped by day.
-- ➕ **Add & Meet Commands**: Flexible command flags (`--date`, `--time`, `--duration`, `--at`, `--email`, `--meet`) or interactive prompts.
-- ✏️ **Edit & Delete Events**: Modify or remove events cleanly using event IDs.
-- 🔍 **Search**: Search across events by keyword or title.
-- 🗓️ **Calendars List**: View all available Google Calendars for your account.
+- **Plain English**: `nowa "move lunch with Sam to 2pm"`, `nowa add "dentist tuesday 4pm"`. Parsing runs on your computer: no AI service and no API key.
+- **Google Meet**: `nowa meet "design sync friday 11am" --email sam@example.com` creates the Meet link and sends the invites.
+- **Today and upcoming**: events grouped by day, with short IDs you can pass to `edit` and `delete`.
+- **Interactive dashboard**: `nowa tui` for a menu-driven view with search and themes.
+- **Several calendars**: `--calendar Work` on any command; `nowa calendars` lists them.
+- **Private**: nowa talks only to Google, with your own OAuth client. No servers, analytics or telemetry.
 
 ## Installation
 
@@ -182,8 +189,11 @@ nowa upcoming
 nowa upcoming --days 14
 ```
 
-### 6. Add Event with Flags
+### 6. Add Events
 ```bash
+# Date, time and place are read from the title
+nowa add "coffee with Maya tomorrow 4pm at Blue Tokai"
+
 # Add event with Google Meet link & multiple recipient emails
 nowa add "Team Sync" --at "tomorrow 3pm" --duration 1h --meet --email "user1@gmail.com user2@gmail.com"
 

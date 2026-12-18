@@ -3,7 +3,10 @@ import { CalendarEvent } from '../types/calendar.js';
 import { parseDateTime, parseDurationMinutes, formatTime, formatShortDateTime } from '../utils/dates.js';
 import { validateTitle } from '../utils/validation.js';
 import { ValidationError } from '../utils/errors.js';
-import { addDays, addMinutes, differenceInCalendarDays, format } from 'date-fns';
+import { addDays } from 'date-fns/addDays';
+import { addMinutes } from 'date-fns/addMinutes';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
+import { format } from 'date-fns/format';
 
 export interface EventPromptResult {
   title: string;

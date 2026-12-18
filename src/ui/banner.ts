@@ -1,4 +1,4 @@
-import { render, renderFilled, BlockFont } from 'oh-my-logo';
+import type { BlockFont } from 'oh-my-logo';
 import chalk from 'chalk';
 import { formatHeaderDate } from '../utils/dates.js';
 
@@ -27,6 +27,8 @@ export async function renderLogoBanner(options: {
   const filled = options.filled !== false;
 
   try {
+    // Loaded on demand: oh-my-logo is slow to import and most commands never draw the banner
+    const { render, renderFilled } = await import('oh-my-logo');
     if (filled) {
       await renderFilled(text, { palette, font: options.blockFont || 'block' });
     } else {
