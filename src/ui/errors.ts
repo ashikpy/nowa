@@ -26,8 +26,8 @@ export function handleError(error: unknown, verbose = false): void {
     msg.includes('SIGINT') ||
     msg.includes('User force closed the prompt')
   ) {
-    console.log(chalk.dim('\nGoodbye! 👋\n'));
-    process.exit(0);
+    console.log(chalk.dim('\nCancelled.\n'));
+    process.exit(130);
   }
 
   if (

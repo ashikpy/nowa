@@ -7,6 +7,9 @@ import * as os from 'node:os';
 import open from 'open';
 import { output } from '../ui/output.js';
 import { AuthenticationError, CLIError } from '../utils/errors.js';
+import { escapeHtml } from '../ui/text.js';
+
+const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 
 const SCOPES = ['https://www.googleapis.com/auth/calendar'];
 
@@ -116,6 +119,25 @@ export class GoogleAuthManager {
     const { clientId, clientSecret } = await this.getCredentialsConfig();
 
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (err: Error | null, tokens?: Credentials) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        server.close();
+        if (err) reject(err);
+        else resolve(tokens as Credentials);
+      };
+
+      const timer = setTimeout(() => {
+        finish(
+          new AuthenticationError(
+            'Login timed out: Google sign-in was not completed within 5 minutes.',
+            'Run `nowa login` again and finish signing in within 5 minutes.'
+          )
+        );
+      }, LOGIN_TIMEOUT_MS);
+
       const server = http.createServer(async (req, res) => {
         try {
           if (!req.url?.startsWith('/oauth2callback')) {
@@ -130,17 +152,19 @@ export class GoogleAuthManager {
 
           if (error) {
             res.writeHead(400, { 'Content-Type': 'text/html' });
-            res.end(`<h1>Authentication Failed</h1><p>Error: ${error}</p>`);
-            server.close();
-            reject(new AuthenticationError(`OAuth login error: ${error}`));
+            res.end(`<h1>Authentication Failed</h1><p>Error: ${escapeHtml(error)}</p><p>Return to your terminal.</p>`);
+            const hint =
+              error === 'access_denied'
+                ? 'Sign-in was cancelled, or your Google account is not on the OAuth app\'s "Test users" list.\nAdd it in Google Cloud Console > OAuth consent screen > Test users, then run `nowa login` again.'
+                : 'Run `nowa login` to try again.';
+            finish(new AuthenticationError(`Google sign-in failed: ${error}`, hint));
             return;
           }
 
           if (!code) {
             res.writeHead(400, { 'Content-Type': 'text/html' });
             res.end('<h1>Authentication Failed</h1><p>Missing authorization code.</p>');
-            server.close();
-            reject(new AuthenticationError('Authorization code was missing in callback'));
+            finish(new AuthenticationError('Google did not return an authorization code.', 'Run `nowa login` to try again.'));
             return;
           }
 
@@ -157,22 +181,20 @@ export class GoogleAuthManager {
           res.end(`
             <!DOCTYPE html>
             <html>
-              <head><title>gcal Authentication</title></head>
+              <head><title>nowa Authentication</title></head>
               <body style="font-family: system-ui, -apple-system, sans-serif; text-align: center; padding-top: 60px; background: #0f172a; color: #f8fafc;">
                 <h1 style="color: #38bdf8; font-size: 2rem;">Authentication Successful!</h1>
-                <p style="font-size: 1.1rem; color: #cbd5e1;">Google Calendar is now connected to <code>gcal</code> CLI.</p>
+                <p style="font-size: 1.1rem; color: #cbd5e1;">Google Calendar is now connected to <code>nowa</code>.</p>
                 <p style="color: #94a3b8;">You can close this tab and return to your terminal.</p>
               </body>
             </html>
           `);
 
-          server.close();
-          resolve(tokens);
+          finish(null, tokens);
         } catch (err: any) {
           res.writeHead(500, { 'Content-Type': 'text/html' });
-          res.end(`<h1>Authentication Error</h1><p>${err?.message || err}</p>`);
-          server.close();
-          reject(err);
+          res.end(`<h1>Authentication Error</h1><p>${escapeHtml(String(err?.message || err))}</p>`);
+          finish(err);
         }
       });
 
@@ -190,6 +212,7 @@ export class GoogleAuthManager {
 
         output.info('Opening browser for Google Authentication...');
         output.plain(`If your browser does not open automatically, visit this URL:\n${authUrl}\n`);
+        output.plain('Waiting for you to finish signing in (times out after 5 minutes, Ctrl+C to cancel)...');
 
         try {
           await open(authUrl);
@@ -199,7 +222,7 @@ export class GoogleAuthManager {
       });
 
       server.on('error', (err) => {
-        reject(err);
+        finish(err);
       });
     });
   }

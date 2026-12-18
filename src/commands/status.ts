@@ -5,65 +5,66 @@ import * as os from 'node:os';
 import chalk from 'chalk';
 import { CalendarService } from '../services/calendar.service.js';
 import { output } from '../ui/output.js';
+import { AuthenticationError } from '../utils/errors.js';
+
+/** Prints configuration and connection health. Verifies the login with a real API call. */
+export async function printStatus(calendarService: CalendarService): Promise<void> {
+  output.plain('\n' + chalk.bold('nowa status\n'));
+
+  const configDir = path.join(os.homedir(), '.config', 'nowa');
+  const legacyConfigDir = path.join(os.homedir(), '.config', 'gcal');
+  const configPath = path.join(configDir, 'config.json');
+  const tokenPath = path.join(configDir, 'tokens.json');
+
+  let activeConfigPath: string | null = null;
+  for (const p of [configPath, path.join(legacyConfigDir, 'config.json')]) {
+    try {
+      await fs.access(p);
+      activeConfigPath = p;
+      break;
+    } catch {
+      // Config missing
+    }
+  }
+
+  const clientIdConfigured = calendarService.hasCredentialsConfig ? await calendarService.hasCredentialsConfig() : true;
+
+  let accountLine: string;
+  const hasTokens = await calendarService.isAuthenticated().catch(() => false);
+  if (!hasTokens) {
+    accountLine = chalk.yellow('Not logged in (run `nowa login`)');
+  } else {
+    try {
+      await calendarService.getTodayEvents();
+      accountLine = chalk.green('✔ Connected');
+    } catch (err: any) {
+      accountLine =
+        err instanceof AuthenticationError
+          ? chalk.red('✖ Login expired or revoked (run `nowa login --force`)')
+          : chalk.yellow(`⚠ Could not reach Google Calendar: ${err?.message || err}`);
+    }
+  }
+
+  output.plain(`${chalk.bold('1. OAuth credentials:')}  ${clientIdConfigured ? chalk.green('✔ Configured') : chalk.red('✖ Missing (run `nowa setup`)')}`);
+  if (activeConfigPath) {
+    output.plain(`   ${chalk.gray(`Config file: ${activeConfigPath}`)}`);
+  }
+
+  output.plain(`${chalk.bold('2. Google account:')}     ${accountLine}`);
+  if (hasTokens) {
+    output.plain(`   ${chalk.gray(`Tokens stored: ${tokenPath}`)}`);
+  }
+
+
+  output.plain('');
+}
 
 export function registerStatusCommand(program: Command, calendarService: CalendarService): void {
   program
     .command('status')
     .alias('health')
-    .description('Check nowa configuration and connection health status')
+    .description('Check nowa configuration and connection health')
     .action(async () => {
-      output.plain('\n' + chalk.bold('📊 nowa System & Connection Status\n'));
-
-      const configDir = path.join(os.homedir(), '.config', 'nowa');
-      const legacyConfigDir = path.join(os.homedir(), '.config', 'gcal');
-      const configPath = path.join(configDir, 'config.json');
-      const tokenPath = path.join(configDir, 'tokens.json');
-
-      let hasConfig = false;
-      let activeConfigPath = configPath;
-      let clientIdConfigured = false;
-      let hasNvidiaKey = false;
-
-      for (const p of [configPath, path.join(legacyConfigDir, 'config.json')]) {
-        try {
-          const data = await fs.readFile(p, 'utf-8');
-          const parsed = JSON.parse(data);
-          hasConfig = true;
-          activeConfigPath = p;
-          if (parsed.clientId && !parsed.clientId.includes('your-client-id')) {
-            clientIdConfigured = true;
-          }
-          if (parsed.nvidiaApiKey) {
-            hasNvidiaKey = true;
-          }
-          break;
-        } catch {
-          // Config missing
-        }
-      }
-
-      if ((process.env.NOWA_CLIENT_ID && process.env.NOWA_CLIENT_SECRET) || (process.env.GCAL_CLIENT_ID && process.env.GCAL_CLIENT_SECRET)) {
-        clientIdConfigured = true;
-      }
-      if (process.env.NVIDIA_API_KEY) {
-        hasNvidiaKey = true;
-      }
-
-      const isAuth = await calendarService.isAuthenticated().catch(() => false);
-
-      // Render output
-      output.plain(`${chalk.bold('1. OAuth Credentials:')}  ${clientIdConfigured ? chalk.green('✔ Configured') : chalk.red('✖ Missing (Run `nowa setup`)')}`);
-      if (hasConfig) {
-        output.plain(`   ${chalk.gray(`Config file: ${activeConfigPath}`)}`);
-      }
-
-      output.plain(`${chalk.bold('2. Google Account:')}      ${isAuth ? chalk.green('✔ Connected & Authenticated') : chalk.yellow('⚡ Not Logged In (Run `nowa login`)')}`);
-      if (isAuth) {
-        output.plain(`   ${chalk.gray(`Tokens stored: ${tokenPath}`)}`);
-      }
-
-      output.plain(`${chalk.bold('3. AI Event Parser:')}     ${hasNvidiaKey ? chalk.green('✔ NVIDIA NIM API Enabled') : chalk.cyan('ℹ Using Smart Local Chrono Parser')}`);
-
-      output.plain('');
+      await printStatus(calendarService);
     });
 }

@@ -1,6 +1,70 @@
 import { google, calendar_v3 } from 'googleapis';
 import { GoogleAuthManager } from './auth.js';
-import { EventNotFoundError, CalendarApiError } from '../utils/errors.js';
+import {
+  EventNotFoundError,
+  CalendarApiError,
+  AuthenticationError,
+  NetworkError,
+  CLIError
+} from '../utils/errors.js';
+
+const NETWORK_CODES = ['ENOTFOUND', 'ECONNREFUSED', 'ETIMEDOUT', 'EAI_AGAIN', 'ECONNRESET', 'ENETUNREACH'];
+
+function statusOf(err: any): number | undefined {
+  const candidates = [err?.status, err?.response?.status, err?.code];
+  for (const c of candidates) {
+    if (typeof c === 'number') return c;
+  }
+  return undefined;
+}
+
+/**
+ * Turns raw googleapis errors into user-facing CLI errors, so expired logins and
+ * network problems get a clear message and a next step instead of raw API text.
+ */
+export function translateApiError(err: any, action: string): Error {
+  if (err instanceof CLIError) return err;
+
+  const status = statusOf(err);
+  const msg = String(err?.message || err);
+  const lower = msg.toLowerCase();
+
+  if (
+    status === 401 ||
+    lower.includes('invalid_grant') ||
+    lower.includes('invalid_client') ||
+    lower.includes('unauthorized') ||
+    lower.includes('invalid credentials') ||
+    lower.includes('token has been expired or revoked')
+  ) {
+    return new AuthenticationError(
+      'Your Google sign-in has expired or was revoked.',
+      'Run: nowa login --force\n\nIf this happens about every 7 days, your Google Cloud OAuth app is in "Testing" mode.\nSee "Avoid weekly re-login" in the README.'
+    );
+  }
+
+  if (NETWORK_CODES.includes(err?.code) || lower.includes('fetch failed') || NETWORK_CODES.some((c) => msg.includes(c))) {
+    return new NetworkError();
+  }
+
+  if (status === 403 && (lower.includes('rate limit') || lower.includes('quota'))) {
+    return new CalendarApiError('Google Calendar is rate-limiting requests right now.', 'Wait a minute and try again.');
+  }
+
+  if (status === 403) {
+    return new CalendarApiError(
+      `Google Calendar refused to ${action}: ${msg}`,
+      'Check that you have write access to this calendar (run `nowa calendars`).'
+    );
+  }
+
+  return new CalendarApiError(`Failed to ${action}: ${msg}`);
+}
+
+function isNotFound(err: any): boolean {
+  const status = statusOf(err);
+  return status === 404 || status === 410;
+}
 
 export class GoogleCalendarClient {
   private authManager: GoogleAuthManager;
@@ -20,7 +84,7 @@ export class GoogleCalendarClient {
       const res = await api.calendarList.list();
       return res.data.items || [];
     } catch (err: any) {
-      throw new CalendarApiError(`Failed to fetch calendars: ${err?.message || err}`);
+      throw translateApiError(err, 'fetch calendars');
     }
   }
 
@@ -47,7 +111,13 @@ export class GoogleCalendarClient {
 
       return res.data.items || [];
     } catch (err: any) {
-      throw new CalendarApiError(`Failed to list events: ${err?.message || err}`);
+      if (isNotFound(err)) {
+        throw new CalendarApiError(
+          `Calendar "${options.calendarId || 'primary'}" was not found.`,
+          'Run `nowa calendars` to see your calendar names and IDs.'
+        );
+      }
+      throw translateApiError(err, 'list events');
     }
   }
 
@@ -58,12 +128,15 @@ export class GoogleCalendarClient {
         calendarId,
         eventId
       });
-      return res.data;
-    } catch (err: any) {
-      if (err?.code === 404 || err?.status === 404) {
+      if (res.data.status === 'cancelled') {
         throw new EventNotFoundError(eventId);
       }
-      throw new CalendarApiError(`Failed to get event: ${err?.message || err}`);
+      return res.data;
+    } catch (err: any) {
+      if (isNotFound(err) || statusOf(err) === 400) {
+        throw new EventNotFoundError(eventId);
+      }
+      throw translateApiError(err, 'get event');
     }
   }
 
@@ -88,7 +161,7 @@ export class GoogleCalendarClient {
       const res = await api.events.insert(params);
       return res.data;
     } catch (err: any) {
-      throw new CalendarApiError(`Failed to create event: ${err?.message || err}`);
+      throw translateApiError(err, 'create event');
     }
   }
 
@@ -102,23 +175,22 @@ export class GoogleCalendarClient {
       const params: calendar_v3.Params$Resource$Events$Patch = {
         calendarId,
         eventId,
-        requestBody: event
+        requestBody: event,
+        // Tell existing guests about reschedules and other changes
+        sendUpdates: 'all'
       };
 
       if (event.conferenceData) {
         params.conferenceDataVersion = 1;
       }
-      if (event.attendees && event.attendees.length > 0) {
-        params.sendUpdates = 'all';
-      }
 
       const res = await api.events.patch(params);
       return res.data;
     } catch (err: any) {
-      if (err?.code === 404 || err?.status === 404) {
+      if (isNotFound(err)) {
         throw new EventNotFoundError(eventId);
       }
-      throw new CalendarApiError(`Failed to update event: ${err?.message || err}`);
+      throw translateApiError(err, 'update event');
     }
   }
 
@@ -127,13 +199,15 @@ export class GoogleCalendarClient {
       const api = await this.getCalendarApi();
       await api.events.delete({
         calendarId,
-        eventId
+        eventId,
+        // Send cancellation emails to guests
+        sendUpdates: 'all'
       });
     } catch (err: any) {
-      if (err?.code === 404 || err?.status === 404) {
+      if (isNotFound(err)) {
         throw new EventNotFoundError(eventId);
       }
-      throw new CalendarApiError(`Failed to delete event: ${err?.message || err}`);
+      throw translateApiError(err, 'delete event');
     }
   }
 }

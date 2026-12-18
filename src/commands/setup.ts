@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { input, confirm } from '@inquirer/prompts';
+import { input, confirm, password } from '@inquirer/prompts';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -9,23 +9,7 @@ import { output } from '../ui/output.js';
 
 import open from 'open';
 
-function stripAnsi(str: string): string {
-  return str.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, '');
-}
-
-function getDisplayWidth(str: string): number {
-  const clean = stripAnsi(str);
-  let width = 0;
-  for (const char of clean) {
-    const code = char.codePointAt(0) || 0;
-    if ((code >= 0x1f300 && code <= 0x1f9ff) || (code >= 0x2600 && code <= 0x27bf)) {
-      width += 2;
-    } else {
-      width += 1;
-    }
-  }
-  return width;
-}
+import { visibleWidth as getDisplayWidth } from '../ui/text.js';
 
 function renderSetupInstructionsBox(innerWidth = 62): string {
   const top = chalk.cyan(`┌${'─'.repeat(innerWidth + 2)}┐`);
@@ -47,6 +31,9 @@ function renderSetupInstructionsBox(innerWidth = 62): string {
     padLine('2. Click ' + chalk.bold.white('"+ CREATE CREDENTIALS"') + ' ➔ ' + chalk.bold.white('"OAuth client ID"')),
     padLine('3. Select Application type: ' + chalk.bold.green('"Desktop App"') + ' (name it ' + chalk.bold.cyan('"nowa"') + ')'),
     padLine('4. Copy and paste your Client ID & Secret below!'),
+    sep,
+    padLine(chalk.dim('Tip: in "OAuth consent screen", click "Publish app" so Google')),
+    padLine(chalk.dim('does not log you out every 7 days (Testing mode does).')),
     bot
   ];
 
@@ -73,7 +60,7 @@ export async function runSetupWizard(calendarService?: CalendarService): Promise
   const legacyConfigDir = path.join(os.homedir(), '.config', 'gcal');
   const configPath = path.join(configDir, 'config.json');
 
-  let existingConfig: any = {};
+  let existingConfig: Record<string, any> = {};
   for (const p of [configPath, path.join(legacyConfigDir, 'config.json')]) {
     try {
       const data = await fs.readFile(p, 'utf-8');
@@ -84,47 +71,43 @@ export async function runSetupWizard(calendarService?: CalendarService): Promise
     }
   }
 
-  const clientId = await input({
-    message: 'Google OAuth Client ID:',
-    default: existingConfig.clientId || undefined,
-    validate: (val) => {
-      if (!val || !val.trim()) return 'Client ID cannot be empty.';
-      if (!val.includes('.apps.googleusercontent.com') && !val.includes('apps.googleusercontent.com')) {
-        return 'Warning: Google Client IDs typically end with .apps.googleusercontent.com';
+  const clientId = (
+    await input({
+      message: 'Google OAuth Client ID:',
+      default: existingConfig.clientId || undefined,
+      validate: (val) => {
+        if (!val || !val.trim()) return 'Client ID cannot be empty.';
+        return true;
       }
-      return true;
-    }
-  });
+    })
+  ).trim();
 
-  const clientSecret = await input({
-    message: 'Google OAuth Client Secret:',
-    default: existingConfig.clientSecret || undefined,
-    validate: (val) => {
-      if (!val || !val.trim()) return 'Client Secret cannot be empty.';
-      return true;
-    }
-  });
-
-  const nvidiaApiKey = await input({
-    message: 'NVIDIA NIM API Key for AI scheduling (Optional, press Enter to skip):',
-    default: existingConfig.nvidiaApiKey || ''
-  });
-
-  const configData: Record<string, string> = {
-    clientId: clientId.trim(),
-    clientSecret: clientSecret.trim()
-  };
-
-  if (nvidiaApiKey && nvidiaApiKey.trim()) {
-    configData.nvidiaApiKey = nvidiaApiKey.trim();
+  if (!clientId.endsWith('.apps.googleusercontent.com')) {
+    output.warning('Google Client IDs usually end with ".apps.googleusercontent.com". Double-check you copied the Client ID.');
   }
+
+  const hasSecret = !!existingConfig.clientSecret;
+  const clientSecretInput = await password({
+    message: hasSecret ? 'Google OAuth Client Secret (press Enter to keep the saved one):' : 'Google OAuth Client Secret:',
+    mask: '*',
+    validate: (val) => {
+      if ((!val || !val.trim()) && !hasSecret) return 'Client Secret cannot be empty.';
+      return true;
+    }
+  });
+  const clientSecret = clientSecretInput.trim() || existingConfig.clientSecret;
+
+  // Keep any other settings already in the file (an old NVIDIA key is no longer used)
+  const configData: Record<string, any> = { ...existingConfig, clientId, clientSecret };
+  delete configData.nvidiaApiKey;
 
   try {
     await fs.mkdir(configDir, { recursive: true });
     await fs.writeFile(configPath, JSON.stringify(configData, null, 2), { mode: 0o600 });
-    output.success(`Configuration saved securely to ${configPath}`);
+    output.success(`Configuration saved to ${configPath} (readable only by you)`);
   } catch (err: any) {
     output.error(`Failed to save configuration: ${err?.message || err}`);
+    process.exitCode = 1;
     return false;
   }
 
@@ -142,6 +125,9 @@ export async function runSetupWizard(calendarService?: CalendarService): Promise
         output.success('Setup & Google Calendar authentication completed successfully!');
       } catch (error: any) {
         output.error(`Unable to complete login: ${error?.message || error}`);
+        if (error?.suggestion) output.plain(`\n${error.suggestion}`);
+        process.exitCode = 1;
+        return false;
       }
     }
   }

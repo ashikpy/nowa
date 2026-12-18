@@ -9,6 +9,8 @@ export interface CalendarEvent {
   calendarName?: string;
   meetLink?: string;
   attendees?: string[];
+  /** True for all-day events (Google stores these as dates without times). */
+  allDay?: boolean;
 }
 
 export interface CalendarInfo {
@@ -24,6 +26,7 @@ export interface CreateEventInput {
   title: string;
   start: Date;
   end: Date;
+  allDay?: boolean;
   calendarId?: string;
   location?: string;
   description?: string;
@@ -35,6 +38,8 @@ export interface UpdateEventInput {
   title?: string;
   start?: Date;
   end?: Date;
+  /** Write start/end as dates (all-day event) instead of date-times. */
+  allDay?: boolean;
   calendarId?: string;
   location?: string;
   description?: string;

@@ -1,16 +1,31 @@
 import chalk from 'chalk';
 import { format } from 'date-fns';
 import { CalendarEvent, CalendarInfo } from '../types/calendar.js';
-import { formatDuration, formatHeaderDate, formatShortDateTime, formatTime } from '../utils/dates.js';
+import { formatEventDuration, formatEventTime, formatHeaderDate, formatShortDateTime, formatTime } from '../utils/dates.js';
+import { shortEventId } from '../utils/resolve.js';
+import { padEndVisible, terminalWidth, truncateVisible, visibleWidth } from './text.js';
 
-export function formatEventList(events: CalendarEvent[], title = 'Upcoming Events'): string {
+/** Inner width for boxed output: fits the terminal, between 60 and 110 columns. */
+function boxInnerWidth(): number {
+  return Math.min(110, Math.max(60, terminalWidth() - 2));
+}
+
+function boxLine(content: string, innerW: number, color = chalk.cyan): string {
+  return color('│') + padEndVisible(content, innerW) + color('│');
+}
+
+export function formatEventList(
+  events: CalendarEvent[],
+  title = 'Upcoming events',
+  options: { hintAll?: boolean } = {}
+): string {
   if (events.length === 0) {
     return [
       '',
-      chalk.bold.cyan(`🗓️   ${title}`),
+      chalk.bold.cyan(title),
       chalk.dim('─'.repeat(55)),
-      chalk.yellow('  ℹ  No events found for this view.'),
-      chalk.dim('  Create one with: ') + chalk.green('gcal add "Meeting Title"'),
+      chalk.yellow('  No events found for this view.'),
+      chalk.dim('  Create one with: ') + chalk.green('nowa add "Meeting title" --at "tomorrow 3pm"'),
       chalk.dim('─'.repeat(55)),
       ''
     ].join('\n');
@@ -20,15 +35,15 @@ export function formatEventList(events: CalendarEvent[], title = 'Upcoming Event
 
   const totalCount = events.length === 1 ? '1 event' : `${events.length} events`;
   lines.push('');
-  lines.push(`${chalk.bold.cyan(`🗓️   ${title.toUpperCase()}`)} ${chalk.dim(`(${totalCount})`)}`);
+  lines.push(`${chalk.bold.cyan(title)} ${chalk.dim(`(${totalCount})`)}`);
   lines.push('');
 
-  // Group events by Date (DD-MONTH-YYYY)
+  // Group events by day
   const dateGroups: { [dateKey: string]: CalendarEvent[] } = {};
   const dateOrder: string[] = [];
 
   for (const event of events) {
-    const dateKey = format(event.start, 'dd-MMMM-yyyy').toUpperCase();
+    const dateKey = format(event.start, 'yyyy-MM-dd');
     if (!dateGroups[dateKey]) {
       dateGroups[dateKey] = [];
       dateOrder.push(dateKey);
@@ -36,94 +51,81 @@ export function formatEventList(events: CalendarEvent[], title = 'Upcoming Event
     dateGroups[dateKey].push(event);
   }
 
-  const timeW = 11;
-  const titleW = 32;
-  const durW = 11;
-  const detailW = 14;
+  // Column widths: the title column takes whatever room the terminal has left
+  const timeW = 10;
+  const durW = 13;
+  const infoW = 14;
+  const idW = 17;
+  const innerW = boxInnerWidth();
+  const titleW = Math.max(12, innerW - (timeW + durW + infoW + idW) - 4);
+  const totalInnerW = timeW + titleW + durW + infoW + idW + 4;
 
-  const totalInnerW = timeW + 1 + titleW + 1 + durW + 1 + detailW;
+  const cell = (text: string, width: number) => padEndVisible(' ' + truncateVisible(text, width - 2), width);
+  const divider = (left: string, mid: string, right: string) =>
+    chalk.cyan(left + [timeW, titleW, durW, infoW, idW].map((w) => '─'.repeat(w)).join(mid) + right);
 
   for (const dateKey of dateOrder) {
     const groupEvents = dateGroups[dateKey];
+    const day = groupEvents[0].start;
 
-    // Top border
     lines.push(chalk.cyan('┌' + '─'.repeat(totalInnerW) + '┐'));
-    // Date Header
-    const headerStr = `  📅  ${dateKey} (${groupEvents.length} event${groupEvents.length === 1 ? '' : 's'})`;
-    lines.push(chalk.cyan('│') + chalk.bold.white(headerStr.padEnd(totalInnerW)) + chalk.cyan('│'));
-    // Header divider
+    const headerStr = `  ${formatHeaderDate(day)}  (${groupEvents.length} event${groupEvents.length === 1 ? '' : 's'})`;
+    lines.push(boxLine(chalk.bold.white(headerStr), totalInnerW));
+    lines.push(divider('├', '┬', '┤'));
     lines.push(
-      chalk.cyan(
-        '├' +
-          '─'.repeat(timeW) +
-          '┬' +
-          '─'.repeat(titleW) +
-          '┬' +
-          '─'.repeat(durW) +
-          '┬' +
-          '─'.repeat(detailW) +
-          '┤'
-      )
+      chalk.cyan('│') +
+        [
+          cell('Time', timeW),
+          cell('Title', titleW),
+          cell('Length', durW),
+          cell('Details', infoW),
+          cell('ID', idW)
+        ]
+          .map((c) => chalk.dim(c))
+          .join(chalk.cyan('│')) +
+        chalk.cyan('│')
     );
+    lines.push(divider('├', '┼', '┤'));
 
     for (const event of groupEvents) {
-      const timeStr = formatTime(event.start);
-      const plainTimeCell = (' ' + timeStr).padEnd(timeW);
+      const timeStr = formatEventTime(event);
       const isPM = timeStr.toUpperCase().includes('PM');
-      const timeCell = isPM
-        ? chalk.bold.magenta(plainTimeCell)
-        : chalk.bold.yellow(plainTimeCell);
-
-      const truncTitle =
-        event.title.length > titleW - 3
-          ? event.title.slice(0, titleW - 4) + '…'
-          : event.title;
-      const titleCell = (' ' + truncTitle).padEnd(titleW);
-
-      const durationStr = formatDuration(event.start, event.end);
-      const durCell = (' ' + durationStr).padEnd(durW);
+      const timeCell = event.allDay
+        ? chalk.bold.cyan(cell(timeStr, timeW))
+        : isPM
+          ? chalk.bold.magenta(cell(timeStr, timeW))
+          : chalk.bold.yellow(cell(timeStr, timeW));
 
       let detailText = '';
       if (event.meetLink) {
-        detailText = '📹 Meet';
+        detailText = 'Meet';
       } else if (event.location) {
-        detailText = `📍 ${event.location.slice(0, 8)}`;
-      } else {
-        detailText = `id: ${event.id.slice(0, 7)}`;
+        detailText = `@ ${event.location}`;
       }
-      const detailCell = (' ' + detailText).padEnd(detailW);
 
       lines.push(
         chalk.cyan('│') +
           timeCell +
           chalk.cyan('│') +
-          chalk.bold.white(titleCell) +
+          chalk.bold.white(cell(event.title, titleW)) +
           chalk.cyan('│') +
-          chalk.dim(durCell) +
+          chalk.dim(cell(formatEventDuration(event), durW)) +
           chalk.cyan('│') +
-          chalk.green(detailCell) +
+          chalk.green(cell(detailText, infoW)) +
+          chalk.cyan('│') +
+          chalk.gray(cell(shortEventId(event.id), idW)) +
           chalk.cyan('│')
       );
     }
 
-    // Bottom border
-    lines.push(
-      chalk.cyan(
-        '└' +
-          '─'.repeat(timeW) +
-          '┴' +
-          '─'.repeat(titleW) +
-          '┴' +
-          '─'.repeat(durW) +
-          '┴' +
-          '─'.repeat(detailW) +
-          '┘'
-      )
-    );
+    lines.push(divider('└', '┴', '┘'));
     lines.push('');
   }
 
-  lines.push(chalk.dim('💡 Tip: Run ') + chalk.cyan('gcal list --all') + chalk.dim(' to view all upcoming events.'));
+  lines.push(chalk.dim('Tip: use an ID from the list with ') + chalk.cyan('nowa edit <id>') + chalk.dim(' or ') + chalk.cyan('nowa delete <id>'));
+  if (options.hintAll) {
+    lines.push(chalk.dim('     ') + chalk.cyan('nowa list --week') + chalk.dim(' or ') + chalk.cyan('nowa list --all') + chalk.dim(' shows more.'));
+  }
   lines.push('');
 
   return lines.join('\n');
@@ -152,6 +154,7 @@ export function formatCalendarList(calendars: CalendarInfo[]): string {
   lines.push(chalk.dim('─'.repeat(45)));
   const countStr = calendars.length === 1 ? '1 calendar' : `${calendars.length} calendars`;
   lines.push(chalk.dim(countStr));
+  lines.push(chalk.dim('Use a name or ID with --calendar, e.g. ') + chalk.cyan('nowa today --calendar "Work"'));
 
   return lines.join('\n');
 }
@@ -160,6 +163,7 @@ export function formatEventSummary(event: {
   title: string;
   start: Date;
   end: Date;
+  allDay?: boolean;
   location?: string;
   description?: string;
   meetLink?: string;
@@ -167,14 +171,14 @@ export function formatEventSummary(event: {
 }): string {
   const lines: string[] = [];
   lines.push(chalk.bold(event.title));
-  lines.push(formatHeaderDate(event.start) + ' · ' + formatTime(event.start));
-  lines.push(`Duration · ${formatDuration(event.start, event.end)}`);
+  lines.push(formatHeaderDate(event.start) + ' · ' + formatEventTime(event));
+  lines.push(`Duration · ${formatEventDuration(event)}`);
 
   if (event.meetLink) {
     lines.push(`Google Meet · ${chalk.cyan(event.meetLink)}`);
   }
   if (event.attendees && event.attendees.length > 0) {
-    lines.push(`Attendees · ${event.attendees.join(', ')}`);
+    lines.push(`Guests · ${event.attendees.join(', ')}`);
   }
   if (event.location) {
     lines.push(`Location · ${event.location}`);
@@ -188,93 +192,65 @@ export function formatEventSummary(event: {
 
 export function formatEventDetailsCard(event: CalendarEvent): string {
   const lines: string[] = [];
-  const labelWidth = 17;
-  const maxContentWidth = 65;
-  const totalInnerW = labelWidth + 1 + maxContentWidth;
-
-  const truncTitle = event.title.length > 45 ? event.title.slice(0, 42) + '...' : event.title;
-  const headerTitle = ` 📌  ${truncTitle}`;
-  const idStr = `id: ${event.id.slice(0, 10)} `;
-  const spaceCount = Math.max(1, totalInnerW - headerTitle.length - idStr.length);
-  const spacePad = ' '.repeat(spaceCount);
+  const labelWidth = 16;
+  const totalInnerW = boxInnerWidth();
+  const maxContentWidth = totalInnerW - labelWidth - 1;
 
   lines.push('');
   lines.push(chalk.cyan('┌' + '─'.repeat(totalInnerW) + '┐'));
-  lines.push(
-    chalk.cyan('│') +
-      chalk.bold.white(headerTitle) +
-      spacePad +
-      chalk.dim(idStr) +
-      chalk.cyan('│')
-  );
+  lines.push(boxLine(chalk.bold.white(' ' + truncateVisible(event.title, totalInnerW - 2)), totalInnerW));
   lines.push(chalk.cyan('├' + '─'.repeat(labelWidth) + '┬' + '─'.repeat(maxContentWidth) + '┤'));
 
   const addRow = (label: string, value: string, valueColorFn: (s: string) => string = chalk.white) => {
-    const labelCell = (' ' + label).padEnd(labelWidth);
+    const labelCell = padEndVisible(' ' + label, labelWidth);
     const maxValLen = maxContentWidth - 2;
 
-    const rawLines = value.split(/\r?\n/);
     const valLines: string[] = [];
-
-    for (const rawLine of rawLines) {
+    for (const rawLine of value.split(/\r?\n/)) {
       const trimmed = rawLine.trimEnd();
       if (!trimmed) {
         valLines.push('');
         continue;
       }
 
-      const words = trimmed.split(' ');
       let currentLine = '';
-
-      for (const w of words) {
+      for (const w of trimmed.split(' ')) {
         if (!w) continue;
-        if ((currentLine + (currentLine ? ' ' : '') + w).length <= maxValLen) {
-          currentLine += (currentLine ? ' ' : '') + w;
+        const candidate = currentLine + (currentLine ? ' ' : '') + w;
+        if (visibleWidth(candidate) <= maxValLen) {
+          currentLine = candidate;
         } else {
-          if (currentLine) {
-            valLines.push(currentLine);
-          }
-          currentLine = w;
+          if (currentLine) valLines.push(currentLine);
+          currentLine = truncateVisible(w, maxValLen);
         }
       }
-      if (currentLine) {
-        valLines.push(currentLine);
-      }
+      if (currentLine) valLines.push(currentLine);
     }
 
     if (valLines.length === 0) valLines.push('');
 
     for (let i = 0; i < valLines.length; i++) {
       const lCell = i === 0 ? labelCell : ' '.repeat(labelWidth);
-      const vCell = (' ' + valLines[i]).padEnd(maxContentWidth);
       lines.push(
         chalk.cyan('│') +
           chalk.bold.cyan(lCell) +
           chalk.cyan('│') +
-          valueColorFn(vCell) +
+          valueColorFn(padEndVisible(' ' + valLines[i], maxContentWidth)) +
           chalk.cyan('│')
       );
     }
   };
 
-  const dateTimeStr = `${formatShortDateTime(event.start)} – ${formatTime(event.end)} (${formatDuration(event.start, event.end)})`;
-  addRow('📅  Date & Time', dateTimeStr, chalk.bold.yellow);
+  const dateTimeStr = event.allDay
+    ? `${format(event.start, 'MMM d')} · All day (${formatEventDuration(event)})`
+    : `${formatShortDateTime(event.start)} – ${formatTime(event.end)} (${formatEventDuration(event)})`;
+  addRow('When', dateTimeStr, chalk.bold.yellow);
 
-  if (event.meetLink) {
-    addRow('📹  Google Meet', event.meetLink, chalk.cyan);
-  }
-
-  if (event.attendees && event.attendees.length > 0) {
-    addRow('👥  Attendees', event.attendees.join(', '), chalk.green);
-  }
-
-  if (event.location) {
-    addRow('📍  Location', event.location, chalk.white);
-  }
-
-  if (event.description) {
-    addRow('📝  Description', event.description, chalk.white);
-  }
+  if (event.meetLink) addRow('Google Meet', event.meetLink, chalk.cyan);
+  if (event.attendees && event.attendees.length > 0) addRow('Guests', event.attendees.join(', '), chalk.green);
+  if (event.location) addRow('Location', event.location, chalk.white);
+  if (event.description) addRow('Description', event.description, chalk.white);
+  addRow('ID', event.id, chalk.gray);
 
   lines.push(chalk.cyan('└' + '─'.repeat(labelWidth) + '┴' + '─'.repeat(maxContentWidth) + '┘'));
   lines.push('');
@@ -286,26 +262,26 @@ export function formatSearchResults(events: CalendarEvent[], query: string): str
   if (events.length === 0) {
     return [
       '',
-      chalk.bold.cyan(`🔍   SEARCH RESULTS FOR "${query.toUpperCase()}"`),
+      chalk.bold.cyan(`Search results for "${query}"`),
       chalk.dim('─'.repeat(55)),
-      chalk.yellow(`  ℹ  No events found matching "${query}".`),
+      chalk.yellow(`  No events found matching "${query}" (searched from 90 days ago onward).`),
       chalk.dim('─'.repeat(55)),
       ''
     ].join('\n');
   }
 
   if (events.length === 1) {
-    const header = chalk.bold.cyan(`🔍   SEARCH RESULT FOR "${query.toUpperCase()}"`);
+    const header = chalk.bold.cyan(`Search result for "${query}"`);
     return `${header}\n${formatEventDetailsCard(events[0])}`;
   }
 
-  return formatEventList(events, `SEARCH RESULTS FOR "${query.toUpperCase()}"`);
+  return formatEventList(events, `Search results for "${query}"`);
 }
 
 export function formatMonthCalendarGrid(date: Date, events: CalendarEvent[]): string {
   const year = date.getFullYear();
   const month = date.getMonth();
-  const monthName = format(date, 'MMMM yyyy').toUpperCase();
+  const monthName = format(date, 'MMMM yyyy');
 
   const firstDayIndex = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -314,32 +290,29 @@ export function formatMonthCalendarGrid(date: Date, events: CalendarEvent[]): st
   const isCurrentMonth = now.getFullYear() === year && now.getMonth() === month;
   const todayDate = now.getDate();
 
-  // Count events per day
+  // Count events per day (multi-day all-day events count on every day they cover)
   const dayEventCounts: { [day: number]: number } = {};
   for (const event of events) {
-    if (event.start.getFullYear() === year && event.start.getMonth() === month) {
-      const d = event.start.getDate();
-      dayEventCounts[d] = (dayEventCounts[d] || 0) + 1;
+    const cursor = new Date(event.start.getFullYear(), event.start.getMonth(), event.start.getDate());
+    const last = event.allDay ? new Date(event.end.getTime() - 1) : event.start;
+    while (cursor <= last) {
+      if (cursor.getFullYear() === year && cursor.getMonth() === month) {
+        const d = cursor.getDate();
+        dayEventCounts[d] = (dayEventCounts[d] || 0) + 1;
+      }
+      cursor.setDate(cursor.getDate() + 1);
     }
   }
 
   const lines: string[] = [];
   const colWidth = 7;
-  const totalInnerW = colWidth * 7 + 6; // 55 chars inside border
+  const totalInnerW = colWidth * 7 + 6;
 
   lines.push('');
   lines.push(chalk.cyan('┌' + '─'.repeat(totalInnerW) + '┐'));
-
-  // Visual padding for header line (emoji 📅 takes 2 terminal columns)
-  const headerTitle = `  📅 ${monthName}`;
-  const headerVisLen = 5 + monthName.length; // 2 spaces + 2 emoji cols + 1 space + monthName
-  const padRightLen = Math.max(1, totalInnerW - headerVisLen);
-  const headerLineStr = headerTitle + ' '.repeat(padRightLen);
-
-  lines.push(chalk.cyan('│') + chalk.bold.white(headerLineStr) + chalk.cyan('│'));
+  lines.push(boxLine(chalk.bold.white(`  ${monthName}`), totalInnerW));
   lines.push(chalk.cyan('├' + ('─'.repeat(colWidth) + '┬').repeat(6) + '─'.repeat(colWidth) + '┤'));
 
-  // Day headers
   const daysOfWeek = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const dayHeaderRow = daysOfWeek.map((d) => chalk.bold.cyan(` ${d.padStart(4).padEnd(5)} `)).join(chalk.cyan('│'));
   lines.push(chalk.cyan('│') + dayHeaderRow + chalk.cyan('│'));
@@ -357,25 +330,16 @@ export function formatMonthCalendarGrid(date: Date, events: CalendarEvent[]): st
         const isToday = isCurrentMonth && currentDay === todayDate;
         const count = dayEventCounts[currentDay] || 0;
 
-        let numStr = String(currentDay).padStart(2);
-        if (count > 0) {
-          numStr += `•`;
-        } else {
-          numStr += ' ';
-        }
-
+        const numStr = String(currentDay).padStart(2) + (count > 0 ? '•' : ' ');
         const cellStr = ` ${numStr}   `;
-        let cellContent = cellStr;
 
         if (isToday) {
-          cellContent = chalk.bgCyan.black.bold(cellStr);
+          rowCells.push(chalk.bgCyan.black.bold(cellStr));
         } else if (count > 0) {
-          cellContent = chalk.bold.yellow(cellStr);
+          rowCells.push(chalk.bold.yellow(cellStr));
         } else {
-          cellContent = chalk.dim(cellStr);
+          rowCells.push(chalk.dim(cellStr));
         }
-
-        rowCells.push(cellContent);
         currentDay++;
       }
     }
@@ -391,13 +355,7 @@ export function formatMonthCalendarGrid(date: Date, events: CalendarEvent[]): st
   }
 
   lines.push('');
-  lines.push(
-    chalk.dim('Legend: ') +
-      chalk.bgCyan.black.bold(' Today ') +
-      '  ' +
-      chalk.yellow.bold(' 15• ') +
-      chalk.dim(' Day with Events')
-  );
+  lines.push(chalk.dim('Legend: ') + chalk.bgCyan.black.bold(' Today ') + '  ' + chalk.yellow.bold(' 15• ') + chalk.dim(' Day with events'));
   lines.push('');
 
   return lines.join('\n');
@@ -405,14 +363,16 @@ export function formatMonthCalendarGrid(date: Date, events: CalendarEvent[]): st
 
 export function formatDayTimelineBar(events: CalendarEvent[]): string {
   const lines: string[] = [];
-  const hours = Array.from({ length: 13 }, (_, i) => i + 8); // 8 AM (8) to 8 PM (20)
+  const hours = Array.from({ length: 13 }, (_, i) => i + 8); // 8 AM to 8 PM
 
-  // Map events to active hour slots
+  // Mark every hour slot an event touches (a 10:00–10:30 event marks 10am)
   const busyHours = new Set<number>();
   for (const event of events) {
+    if (event.allDay) continue;
     const startH = event.start.getHours();
-    const endH = Math.max(startH + 1, event.end.getHours());
-    for (let h = startH; h < endH; h++) {
+    const sameDay = event.end.toDateString() === event.start.toDateString();
+    const endH = sameDay ? event.end.getHours() + (event.end.getMinutes() > 0 ? 1 : 0) : 24;
+    for (let h = startH; h < Math.max(startH + 1, endH); h++) {
       busyHours.add(h);
     }
   }
@@ -420,34 +380,24 @@ export function formatDayTimelineBar(events: CalendarEvent[]): string {
   const hourLabels = hours.map((h) => {
     const period = h >= 12 ? 'p' : 'a';
     const displayH = h % 12 === 0 ? 12 : h % 12;
-    return String(displayH).padStart(2, '0') + period;
+    return String(displayH).padStart(2, ' ') + period;
   });
 
-  const slotBlocks = hours.map((h) => {
-    if (busyHours.has(h)) {
-      return chalk.bold.yellow(' ■ ');
-    }
-    return chalk.dim(' · ');
-  });
+  const slotBlocks = hours.map((h) => (busyHours.has(h) ? chalk.bold.yellow(' ■ ') : chalk.dim(' · ')));
 
   const labelRow = hourLabels.map((l) => l.padEnd(4)).join('');
   const slotRow = slotBlocks.join(' ') + ' ';
+  const innerW = 52;
 
-  const innerW = 52; // exact character width for 13 slots
+  const allDayCount = events.filter((e) => e.allDay).length;
 
   lines.push('');
-  lines.push(chalk.bold.cyan('📊  TODAY\'S TIME BLOCK SCHEDULE (08:00 - 20:00)'));
+  lines.push(chalk.bold.cyan("Today's free/busy (8 AM – 8 PM)"));
   lines.push(chalk.cyan('┌' + '─'.repeat(innerW + 2) + '┐'));
   lines.push(chalk.cyan('│ ') + chalk.bold.white(labelRow) + chalk.cyan(' │'));
   lines.push(chalk.cyan('│ ') + slotRow + chalk.cyan(' │'));
   lines.push(chalk.cyan('└' + '─'.repeat(innerW + 2) + '┘'));
-  lines.push(
-    '  ' +
-      chalk.bold.yellow('■') +
-      ' Scheduled Event (Busy)    ' +
-      chalk.dim('·') +
-      ' Free Slot'
-  );
+  lines.push('  ' + chalk.bold.yellow('■') + ' Busy    ' + chalk.dim('·') + ' Free' + (allDayCount > 0 ? chalk.dim(`    (+${allDayCount} all-day)`) : ''));
   lines.push('');
 
   return lines.join('\n');
@@ -455,34 +405,24 @@ export function formatDayTimelineBar(events: CalendarEvent[]): string {
 
 export function formatHelpShortcutCheatSheet(): string {
   const lines: string[] = [];
-  const width = 60;
+  const width = 62;
 
   lines.push(chalk.cyan('┌' + '─'.repeat(width) + '┐'));
-  lines.push(
-    chalk.cyan('│') +
-      chalk.bold.white(' ❓  GCAL TUI KEYBOARD SHORTCUTS & NAVIGATION CHEAT SHEET').padEnd(width) +
-      chalk.cyan('│')
-  );
+  lines.push(boxLine(chalk.bold.white(' nowa TUI keys'), width));
   lines.push(chalk.cyan('├' + '─'.repeat(width) + '┤'));
 
   const addHotkey = (key: string, desc: string) => {
-    const kCell = chalk.bold.yellow(`  ${key.padEnd(16)}`);
-    const dCell = desc.padEnd(width - 18);
-    lines.push(chalk.cyan('│') + kCell + chalk.dim(dCell) + chalk.cyan('│'));
+    lines.push(boxLine(chalk.bold.yellow(`  ${key.padEnd(16)}`) + chalk.dim(desc), width));
   };
 
-  addHotkey('↑ / ↓ or j / k', 'Navigate up/down through menu items');
-  addHotkey('Enter', 'Select current highlighted menu choice');
-  addHotkey('Start typing', 'Instantly filter & search menu items');
-  addHotkey('Ctrl + C', 'Back to previous view / Exit TUI');
-  addHotkey('n', 'Shortcut: Quick AI Natural Language scheduling');
-  addHotkey('t', 'Shortcut: View Today\'s Schedule');
-  addHotkey('u', 'Shortcut: View Upcoming Events');
-  addHotkey('m', 'Shortcut: Open Visual Month Calendar Grid');
+  addHotkey('↑ / ↓', 'Move through menu items');
+  addHotkey('Enter', 'Choose the highlighted item');
+  addHotkey('Type letters', 'Filter the menu (e.g. "del" for Delete)');
+  addHotkey('Ctrl + C', 'Back to main menu (exits from main menu)');
+  addHotkey('"back"', 'Cancel a text prompt and go back');
 
   lines.push(chalk.cyan('└' + '─'.repeat(width) + '┘'));
   lines.push('');
 
   return lines.join('\n');
 }
-

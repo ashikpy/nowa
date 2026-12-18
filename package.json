@@ -1,6 +1,6 @@
 {
   "name": "@ashikpy/nowa",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Nowa: Manage Google Calendar directly from your terminal",
   "main": "dist/index.js",
   "type": "module",
@@ -10,25 +10,30 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md"
   ],
   "scripts": {
     "build": "tsc",
-    "prepublishOnly": "npm run build",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
     "prepare": "npm run build",
     "start": "tsx src/index.ts",
     "nowa": "tsx src/index.ts",
-    "gcal": "tsx src/index.ts"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "nowa",
-    "gcal",
     "google-calendar",
+    "calendar",
     "cli",
     "terminal",
-    "calendar-tui"
+    "tui",
+    "google-meet"
   ],
-  "author": "Jessica Charlet",
+  "author": "ashikpy (https://github.com/ashikpy)",
   "license": "MIT",
   "dependencies": {
     "@inquirer/prompts": "^7.3.0",
@@ -43,6 +48,18 @@
   "devDependencies": {
     "@types/node": "^22.13.1",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashikpy/nowa.git"
+  },
+  "homepage": "https://github.com/ashikpy/nowa#readme",
+  "bugs": {
+    "url": "https://github.com/ashikpy/nowa/issues"
+  },
+  "engines": {
+    "node": ">=18.18"
   }
 }
