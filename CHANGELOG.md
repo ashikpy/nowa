@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to nowa are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and nowa uses
+[Semantic Versioning](https://semver.org/).
+
+## [2.0.0] - Unreleased
+
+### Breaking changes
+
+- Removed the NVIDIA AI parser: the `--ai` flag, the `nowa ai` command and the
+  NVIDIA key question in `nowa setup`. Plain-English requests (`nowa "lunch
+  tomorrow 1pm"`, `nowa parse`) use the built-in parser, which needs no network.
+- `add`, `edit`, `delete`, `meet` and `reset` now ask for confirmation. When no
+  terminal is attached (scripts, CI) they stop with an error unless you pass
+  `--yes`.
+- A duration without a unit (`--duration 2`) is now an error. Write `2h` or `2m`.
+- Plain-English requests that start with "cancel", "remove", "move", "change"
+  and similar words only act on an existing event when one matches. Otherwise
+  they create a new event.
+- Removed the `gcal` npm script.
+
+### Added
+
+- Short event IDs in lists work with `nowa edit <id>` and `nowa delete <id>`.
+- `--calendar` accepts a calendar name as well as an ID, on every command.
+- All-day events are shown as "All day" and stay all-day when edited.
+- Event previews before saving, with a warning when the time is in the past.
+- `nowa status` checks that your Google login still works.
+- The TUI remembers your theme and active calendar.
+- Login times out after 5 minutes instead of waiting forever.
+
+### Fixed
+
+- Dates like `2026-08-15` were read as UTC and could land at the wrong time.
+- `1h30m` was read as 1 minute.
+- "tomorrow at 3pm", "next friday 3pm" and "dec 20 3pm" were rejected.
+- "Friday" on a Friday meant next week.
+- The plain-English parser dropped numbers, never found locations and left
+  email addresses in the title.
+- Ctrl+C in the TUI exited the app instead of going back to the menu.
+- Tables broke on narrow terminals and on titles with emoji.
+
+### Security
+
+- Removed a hard-coded API key from the source.
+- Client Secret is typed hidden in `nowa setup`.
+- Error pages shown in the browser during login escape their content.
+
+## [1.1.0]
+
+- Rebranded the CLI from `gcal` to `nowa`, improved setup and login.

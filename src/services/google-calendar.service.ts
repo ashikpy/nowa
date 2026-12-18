@@ -1,5 +1,6 @@
 import { calendar_v3 } from 'googleapis';
-import { startOfDay, endOfDay, addDays } from 'date-fns';
+import { startOfDay, endOfDay, addDays, subDays, format } from 'date-fns';
+import { parseLocalDate } from '../utils/dates.js';
 import { CalendarService } from './calendar.service.js';
 import { GoogleAuthManager } from '../google/auth.js';
 import { GoogleCalendarClient } from '../google/calendar.js';
@@ -93,8 +94,8 @@ export class GoogleCalendarService implements CalendarService {
     const calendarId = input.calendarId || 'primary';
     const payload: calendar_v3.Schema$Event = {
       summary: input.title,
-      start: { dateTime: input.start.toISOString() },
-      end: { dateTime: input.end.toISOString() },
+      start: input.allDay ? { date: format(input.start, 'yyyy-MM-dd') } : { dateTime: input.start.toISOString() },
+      end: input.allDay ? { date: format(input.end, 'yyyy-MM-dd') } : { dateTime: input.end.toISOString() },
       location: input.location,
       description: input.description
     };
@@ -124,8 +125,14 @@ export class GoogleCalendarService implements CalendarService {
     const payload: calendar_v3.Schema$Event = {};
 
     if (input.title !== undefined) payload.summary = input.title;
-    if (input.start !== undefined) payload.start = { dateTime: input.start.toISOString() };
-    if (input.end !== undefined) payload.end = { dateTime: input.end.toISOString() };
+    if (input.allDay) {
+      // Google expects all-day events as dates; the end date is exclusive.
+      if (input.start !== undefined) payload.start = { date: format(input.start, 'yyyy-MM-dd'), dateTime: null };
+      if (input.end !== undefined) payload.end = { date: format(input.end, 'yyyy-MM-dd'), dateTime: null };
+    } else {
+      if (input.start !== undefined) payload.start = { dateTime: input.start.toISOString(), date: null };
+      if (input.end !== undefined) payload.end = { dateTime: input.end.toISOString(), date: null };
+    }
     if (input.location !== undefined) payload.location = input.location;
     if (input.description !== undefined) payload.description = input.description;
 
@@ -154,9 +161,12 @@ export class GoogleCalendarService implements CalendarService {
   }
 
   public async searchEvents(query: string, calendarId = 'primary'): Promise<CalendarEvent[]> {
+    // Look from 90 days back into the future. Without a start bound Google returns
+    // the oldest 250 matches, which hides recent and upcoming events.
     const rawEvents = await this.calendarClient.listEvents({
       calendarId,
-      q: query
+      q: query,
+      timeMin: startOfDay(subDays(new Date(), 90))
     });
 
     return rawEvents.map((item) => this.mapGoogleEventToCalendarEvent(item, calendarId));
@@ -166,8 +176,17 @@ export class GoogleCalendarService implements CalendarService {
     item: calendar_v3.Schema$Event,
     calendarId: string
   ): CalendarEvent {
-    const startIso = item.start?.dateTime || item.start?.date || new Date().toISOString();
-    const endIso = item.end?.dateTime || item.end?.date || startIso;
+    const allDay = !item.start?.dateTime && !!item.start?.date;
+    let start: Date;
+    let end: Date;
+    if (allDay) {
+      // Date-only values must be read as LOCAL dates, not UTC midnight
+      start = parseLocalDate(item.start!.date!) || new Date();
+      end = (item.end?.date && parseLocalDate(item.end.date)) || addDays(start, 1);
+    } else {
+      start = new Date(item.start?.dateTime || new Date().toISOString());
+      end = new Date(item.end?.dateTime || start.toISOString());
+    }
     const meetLink =
       item.hangoutLink ||
       item.conferenceData?.entryPoints?.find((ep) => ep.entryPointType === 'video')?.uri ||
@@ -177,8 +196,9 @@ export class GoogleCalendarService implements CalendarService {
     return {
       id: item.id || '',
       title: item.summary || '(No Title)',
-      start: new Date(startIso),
-      end: new Date(endIso),
+      start,
+      end,
+      allDay,
       location: item.location || undefined,
       description: item.description || undefined,
       calendarId,

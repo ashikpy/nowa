@@ -12,14 +12,14 @@ export class CLIError extends Error {
 }
 
 export class AuthenticationError extends CLIError {
-  constructor(message = 'Your Google Calendar session has expired.', suggestion = 'Run: gcal login') {
+  constructor(message = 'Your Google Calendar session has expired.', suggestion = 'Run: nowa login --force') {
     super(message, suggestion);
     this.name = 'AuthenticationError';
   }
 }
 
 export class EventNotFoundError extends CLIError {
-  constructor(eventId: string, suggestion = 'Run: gcal list') {
+  constructor(eventId: string, suggestion = 'Run `nowa list --week` to see events and their IDs.') {
     super(`Event with ID "${eventId}" was not found.`, suggestion);
     this.name = 'EventNotFoundError';
   }

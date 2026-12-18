@@ -229,7 +229,7 @@ git commit -m "feat: add ping command to check auth status"
 git push origin feature/my-cool-feature
 ```
 
-4. Go to `https://github.com/jessicacharlet/nowa` on GitHub and click **"Compare & pull request"**.
+4. Go to `https://github.com/ashikpy/nowa` on GitHub and click **"Compare & pull request"**.
 5. Write a short description of what your PR does and submit! 🎉
 
 ---

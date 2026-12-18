@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { Command } from "commander";
+import { createRequire } from "node:module";
 import chalk from "chalk";
 import { CalendarService } from "./services/calendar.service.js";
 import { GoogleCalendarService } from "./services/google-calendar.service.js";
@@ -14,8 +15,8 @@ import { registerEditCommand } from "./commands/edit.js";
 import { registerDeleteCommand } from "./commands/delete.js";
 import { registerSearchCommand } from "./commands/search.js";
 import { registerCalendarsCommand } from "./commands/calendars.js";
-import { registerAiCommand, handleNaturalLanguagePrompt } from "./commands/ai.js";
-import { registerMeetCommand } from "./commands/meet.js";
+import { registerNaturalCommand, handleNaturalLanguagePrompt } from "./commands/natural.js";
+import { registerMeetCommand, createMeetEvent } from "./commands/meet.js";
 import { registerTuiCommand, startTuiSession } from "./commands/tui.js";
 import { registerSetupCommand } from "./commands/setup.js";
 import { registerStatusCommand } from "./commands/status.js";
@@ -25,6 +26,9 @@ import { handleError } from "./ui/errors.js";
 import { output } from "./ui/output.js";
 import { parseEmails } from "./utils/validation.js";
 
+// Read the version from package.json so --version never goes stale
+const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+
 export function createCLIProgram(calendarService?: CalendarService): Command {
   const program = new Command();
   const service = calendarService || new GoogleCalendarService();
@@ -32,25 +36,35 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
   program
     .name("nowa")
     .description("Nowa: Manage Google Calendar directly from your terminal")
-    .version("1.1.0")
-    .argument("[prompt...]", "Natural language prompt to parse with AI")
+    .version(version)
+    .argument("[prompt...]", "Plain-English request, e.g. \"lunch with Sam tomorrow 1pm\"")
     .option("--verbose", "Enable detailed error output and stack traces")
     .option("--tui", "Launch interactive oh-my-logo Terminal User Interface")
-    .option(
-      "--ai <prompt>",
-      "Create calendar event using natural language AI (NVIDIA NIM Llama 3.1)",
-    )
     .option(
       "--meet [email...]",
       "Auto-create a Google Meet event and optionally email recipient(s)",
     )
     .option("--email <emails...>", "Attendee email(s) to invite (supports multiple space or comma-separated emails)")
-    .option("-y, --yes", "Bypass confirmation prompt")
+    .option("-y, --yes", "Skip confirmation prompts")
     .option("--no-logo", "Disable oh-my-logo ASCII banner display");
 
   program.hook("preAction", async (thisCommand, actionCommand) => {
     const opts = thisCommand.opts();
-    if (opts.logo === false) {
+
+    // The root command also defines --yes, --meet and --email, so Commander hands
+    // those flags to the root even when they come after a subcommand
+    // ("nowa add x --yes"). Pass them down to the subcommand that runs.
+    if (actionCommand !== thisCommand) {
+      for (const key of ["yes", "meet", "email"]) {
+        const ownsOption = actionCommand.options.some((o) => o.attributeName() === key);
+        if (ownsOption && opts[key] !== undefined && actionCommand.getOptionValue(key) === undefined) {
+          actionCommand.setOptionValue(key, opts[key]);
+        }
+      }
+    }
+
+    // No banner when output is piped/redirected, or with --no-logo / NOWA_NO_LOGO=1
+    if (opts.logo === false || !process.stdout.isTTY || process.env.NOWA_NO_LOGO) {
       return;
     }
 
@@ -67,8 +81,7 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
       const rawArgs = process.argv.slice(2);
       const isDefaultTui =
         rootOpts.tui ||
-        (!rootOpts.ai &&
-          rootOpts.meet === undefined &&
+        (rootOpts.meet === undefined &&
           rootOpts.email === undefined &&
           rawArgs.length === 0);
       if (isDefaultTui) {
@@ -86,7 +99,7 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
       delete: { text: "DELETE", subtitle: "Delete event from calendar" },
       search: { text: "SEARCH", subtitle: "Search calendar events" },
       calendars: { text: "CALENDARS", subtitle: "List available calendars" },
-      ai: { text: "AI CAL", subtitle: "Natural language AI calendar assistant" },
+      parse: { text: "QUICK ADD", subtitle: "Plain-English calendar requests" },
       meet: { text: "MEET", subtitle: "Auto-create Google Meet event" },
       setup: { text: "SETUP", subtitle: "Configure API credentials" },
       status: { text: "STATUS", subtitle: "Check connection & auth status" },
@@ -115,13 +128,6 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
 
       if (options.tui) {
         await startTuiSession(service);
-      } else if (options.ai) {
-        await handleNaturalLanguagePrompt(options.ai, service, {
-          yes: options.yes,
-          meet: options.meet,
-          email: options.email,
-          ai: true,
-        });
       } else if (positionalPrompt) {
         await handleNaturalLanguagePrompt(positionalPrompt, service, {
           yes: options.yes,
@@ -139,35 +145,7 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
           else emailInputs.push(options.email);
         }
         const attendees = parseEmails(emailInputs);
-        const title =
-          attendees.length > 0
-            ? `Google Meet with ${attendees.join(", ")}`
-            : "Google Meet";
-        const now = new Date();
-        const start = new Date(now.getTime() + 10 * 60 * 1000);
-        const end = new Date(start.getTime() + 30 * 60 * 1000);
-
-        const created = await service.createEvent({
-          title,
-          start,
-          end,
-          createMeetLink: true,
-          attendees: attendees.length > 0 ? attendees : undefined,
-        });
-
-        output.success("Google Meet created & invite sent successfully!");
-        output.plain("");
-        output.plain(`${chalk.bold("Title:")} ${created.title}`);
-        if (created.meetLink) {
-          output.plain(
-            `${chalk.bold("Meet Link:")} ${chalk.cyan(created.meetLink)}`,
-          );
-        }
-        if (created.attendees && created.attendees.length > 0) {
-          output.plain(
-            `${chalk.bold("Sent To:")} ${created.attendees.join(", ")}`,
-          );
-        }
+        await createMeetEvent(service, { attendees, yes: options.yes });
       } else {
         // Default action: launch interactive TUI if stdout is interactive TTY
         if (process.stdout.isTTY) {
@@ -193,7 +171,7 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
   registerDeleteCommand(program, service);
   registerSearchCommand(program, service);
   registerCalendarsCommand(program, service);
-  registerAiCommand(program, service);
+  registerNaturalCommand(program, service);
   registerTuiCommand(program, service);
 
   // Standalone logo/banner command
@@ -215,11 +193,11 @@ export function createCLIProgram(calendarService?: CalendarService): Command {
     )
     .action(async (text, options) => {
       await displayLogoBanner({
-        text: text || "GCAL",
+        text: text || "NOWA",
         palette: options.palette,
         filled: options.filled,
         blockFont: options.blockFont,
-        subtitle: "Google Calendar Terminal",
+        subtitle: "Nowa · Google Calendar Terminal",
       });
     });
 
