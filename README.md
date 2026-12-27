@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://nowa-silk.vercel.app"><img src="https://raw.githubusercontent.com/ashikpy/nowa/main/docs/logo.png" alt="nowa" width="600"></a>
+  <a href="https://nowa.click"><img src="https://raw.githubusercontent.com/ashikpy/nowa/main/docs/logo.png" alt="nowa" width="600"></a>
 </h1>
 
 <p align="center">
@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://nowa-silk.vercel.app/#mac"><img src="https://img.shields.io/badge/Mac_Calendar-no_setup-black?logo=apple" alt="Mac Calendar: no setup"></a>
+  <a href="https://nowa.click/#mac"><img src="https://img.shields.io/badge/Mac_Calendar-no_setup-black?logo=apple" alt="Mac Calendar: no setup"></a>
   <a href="#oauth-20-configuration"><img src="https://img.shields.io/badge/Google_Calendar-supported-4285F4?logo=googlecalendar&logoColor=white" alt="Google Calendar: supported"></a>
   <a href="https://www.npmjs.com/package/@ashikpy/nowa"><img src="https://img.shields.io/npm/v/@ashikpy/nowa?logo=npm" alt="npm version"></a>
   <a href="https://github.com/ashikpy/nowa/actions/workflows/ci.yml"><img src="https://github.com/ashikpy/nowa/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://nowa-silk.vercel.app">Website</a> ·
+  <a href="https://nowa.click">Website</a> ·
   <a href="#installation">Install</a> ·
   <a href="#commands--usage">Commands</a> ·
   <a href="CHANGELOG.md">Changelog</a>
