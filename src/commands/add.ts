@@ -105,6 +105,8 @@ export function registerAddCommand(program: Command, calendarService: CalendarSe
         end = addMinutes(start, durationMinutes);
       }
 
+      if (createMeetLink || attendees.length > 0) calendarService.assertCanInvite?.();
+
       printEventPreview('Create Event', {
         title,
         start,

@@ -4,25 +4,27 @@
 [![CI](https://github.com/ashikpy/nowa/actions/workflows/ci.yml/badge.svg)](https://github.com/ashikpy/nowa/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Google Calendar in your terminal. Type what you mean in plain English, and nowa books it.
+Your calendar in your terminal. Type what you mean in plain English, and nowa books it.
+
+On a Mac there is nothing to set up: nowa works with the Calendar app you already have. On Linux, or for Google Meet links and guest invites, connect Google Calendar.
 
 ![nowa demo: listing today's events, adding an event in plain English, creating a Google Meet and rescheduling](https://raw.githubusercontent.com/ashikpy/nowa/main/docs/demo.gif)
 
 ```bash
 npm install -g @ashikpy/nowa
-nowa setup        # one-time Google setup, about 10 minutes
-nowa today
+nowa today        # on a Mac, click Allow Full Access once
 nowa add "lunch with Sam friday 1pm at Cafe Rio"
 ```
 
 ## Features
 
+- **No setup on a Mac**: works with every account in your Calendar app (iCloud, Google, Outlook). Needs macOS 14 or newer.
 - **Plain English**: `nowa "move lunch with Sam to 2pm"`, `nowa add "dentist tuesday 4pm"`. Parsing runs on your computer: no AI service and no API key.
-- **Google Meet**: `nowa meet "design sync friday 11am" --email sam@example.com` creates the Meet link and sends the invites.
+- **Google Meet**: `nowa meet "design sync friday 11am" --email sam@example.com` creates the Meet link and sends the invites (needs Google Calendar).
 - **Today and upcoming**: events grouped by day, with short IDs you can pass to `edit` and `delete`.
 - **Interactive dashboard**: `nowa tui` for a menu-driven view with search and themes.
 - **Several calendars**: `--calendar Work` on any command; `nowa calendars` lists them.
-- **Private**: nowa talks only to Google, with your own OAuth client. No servers, analytics or telemetry.
+- **Private**: on a Mac, nowa reads your calendar on your computer. With Google, it talks only to Google, with your own OAuth client. No servers, analytics or telemetry.
 
 ## Installation
 
@@ -59,9 +61,42 @@ npm run build
 npm link
 ```
 
+## Which calendar nowa uses
+
+| | Mac Calendar | Google Calendar |
+| --- | --- | --- |
+| Setup | Click Allow Full Access once | About 10 minutes, once |
+| Works on | macOS 14 or newer | macOS and Linux |
+| See, add, edit, delete events | Yes | Yes |
+| Google Meet links and guest invites | No | Yes |
+
+## Mac Calendar (no setup)
+
+On macOS 14 or newer, nowa can use your Mac's Calendar app directly,
+with every account there (iCloud, Google, Outlook). Run `nowa today` and click
+**Allow Full Access** once.
+
+You can see, add, edit and delete events. New events go to the default calendar set
+in the Calendar app, or to the one you name with `--calendar`. Changing a repeating
+event changes only that one date. Meet links and guest invites need Google,
+described below.
+
+nowa uses Google if you have set it up, and the Mac Calendar if not. To choose yourself:
+
+```bash
+nowa source mac
+nowa source google
+```
+
+By default you see events from all calendars. Use `--calendar <name>` for one.
+
+If you clicked Don't Allow by mistake, turn nowa on in **System Settings > Privacy &
+Security > Calendars**. macOS may ask again after an update that changes nowa's
+calendar helper.
+
 ## OAuth 2.0 Configuration
 
-`nowa` connects directly to your Google Calendar account using Google's official OAuth 2.0 API. 
+Only needed for Google Calendar. `nowa` connects directly to your account using Google's official OAuth 2.0 API.
 
 ### How to Get Your Free Google OAuth Credentials (about 10 minutes, once)
 
@@ -144,6 +179,10 @@ nowa setup
 
 # Check configuration health & account login status
 nowa status
+
+# Choose where events come from
+nowa source mac
+nowa source google
 
 # Factory reset all local config & tokens
 nowa reset
@@ -229,22 +268,23 @@ nowa banner
 ```text
 CLI commands (Commander) & TUI (Inquirer / oh-my-logo)
      ↓
-Calendar Service (GoogleCalendarService)
-     ↓
-Google Client (GoogleCalendarClient & GoogleAuthManager)
-     ↓
-Google Calendar API v3
+Calendar Service (MacCalendarService or GoogleCalendarService)
+     ↓                               ↓
+NowaHelper.app (Swift, EventKit)     GoogleCalendarClient & GoogleAuthManager
+     ↓                               ↓
+Mac Calendar                         Google Calendar API v3
 ```
 
-- `src/commands/`: CLI command definitions (`setup`, `status`, `reset`, `today`, `upcoming`, `add`, `meet`, `natural` (`parse`), `tui`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
+- `src/commands/`: CLI command definitions (`setup`, `status`, `source`, `reset`, `today`, `upcoming`, `add`, `meet`, `natural` (`parse`), `tui`, `edit`, `delete`, `search`, `calendars`, `login`, `logout`).
 - `src/google/`: Google OAuth 2.0 authorization manager and API v3 client wrapper.
-- `src/services/`: Modular `CalendarService` interface and `GoogleCalendarService` implementation.
+- `src/mac/`: Starts the Mac Calendar helper app. Its Swift source is in `native/mac-helper/`, the built app in `mac/`.
+- `src/services/`: Modular `CalendarService` interface with a Mac and a Google implementation.
 - `src/ui/`: Terminal formatters, `oh-my-logo` banner styling, error handlers, and interactive prompts.
 - `src/utils/`: Natural date parsing, duration, and email validation utilities.
 
 ## Privacy
 
-nowa runs entirely on your computer and talks only to Google. It has no servers, analytics or telemetry. Your OAuth credentials and login tokens are stored in `~/.config/nowa/` and are readable only by your user. See [SECURITY.md](SECURITY.md) for details.
+nowa runs entirely on your computer. With the Mac Calendar it makes no network requests itself; with Google Calendar it talks only to Google. It has no servers, analytics or telemetry. Your Google OAuth credentials and login tokens are stored in `~/.config/nowa/` and are readable only by your user. See [SECURITY.md](SECURITY.md) for details.
 
 ## Uninstall
 
@@ -256,7 +296,7 @@ nowa reset
 npm rm -g @ashikpy/nowa
 ```
 
-To also revoke nowa's access to your Google account, remove it at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+If you used the Mac Calendar, turn nowa off in System Settings > Privacy & Security > Calendars. To also revoke nowa's access to your Google account, remove it at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 
 ## Contributing
 

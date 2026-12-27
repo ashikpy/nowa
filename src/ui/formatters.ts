@@ -101,6 +101,8 @@ export function formatEventList(
         detailText = 'Meet';
       } else if (event.location) {
         detailText = `@ ${event.location}`;
+      } else if (event.calendarName) {
+        detailText = event.calendarName;
       }
 
       lines.push(
@@ -137,7 +139,7 @@ export function formatCalendarList(calendars: CalendarInfo[]): string {
   }
 
   const lines: string[] = [];
-  lines.push(chalk.bold('Your Google Calendars'));
+  lines.push(chalk.bold('Your calendars'));
   lines.push(chalk.dim('─'.repeat(45)));
   lines.push('');
 

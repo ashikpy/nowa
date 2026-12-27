@@ -6,7 +6,7 @@ import { output } from '../ui/output.js';
 export function registerCalendarsCommand(program: Command, calendarService: CalendarService): void {
   program
     .command('calendars')
-    .description('List your Google Calendars (use a name or ID with --calendar)')
+    .description('List your calendars (use a name or ID with --calendar)')
     .action(async () => {
       const calendars = await calendarService.listCalendars();
       output.plain(formatCalendarList(calendars));

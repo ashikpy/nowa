@@ -5,6 +5,9 @@ import * as os from 'node:os';
 export interface NowaPrefs {
   theme?: string;
   calendar?: string;
+  /** Active calendar when events come from the Mac Calendar: its IDs differ from Google's */
+  macCalendar?: string;
+  source?: 'google' | 'mac';
 }
 
 const prefsPath = () => path.join(os.homedir(), '.config', 'nowa', 'prefs.json');

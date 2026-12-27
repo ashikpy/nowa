@@ -37,7 +37,8 @@ export function registerListCommand(program: Command, calendarService: CalendarS
       else if (showWeek) title = "This week's events";
 
       output.plain(formatEventList(events, title, { hintAll: !showAll }));
-      if (showAll && events.length >= 250) {
+      // Only Google cuts the list off
+      if (showAll && events.length >= 250 && calendarService.source !== 'mac') {
         output.warning('Showing the first 250 events only. Use --week or `nowa upcoming --days <n>` for a shorter range.');
       }
     });

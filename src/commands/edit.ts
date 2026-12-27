@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import { CalendarService } from '../services/calendar.service.js';
 import { output } from '../ui/output.js';
 import { confirmAction, promptEditEvent } from '../ui/prompts.js';
-import { printEventPreview } from '../ui/preview.js';
+import { printChangeNotes, printEventPreview } from '../ui/preview.js';
 import { parseDateTime, parseDurationMinutes, combineEditDateTime } from '../utils/dates.js';
 import { validateTitle } from '../utils/validation.js';
 import { resolveCalendarId, resolveEvent } from '../utils/resolve.js';
@@ -10,7 +10,6 @@ import { UpdateEventInput } from '../types/calendar.js';
 import { addDays } from 'date-fns/addDays';
 import { addMinutes } from 'date-fns/addMinutes';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
-import chalk from 'chalk';
 
 export function registerEditCommand(program: Command, calendarService: CalendarService): void {
   program
@@ -137,9 +136,7 @@ export function registerEditCommand(program: Command, calendarService: CalendarS
         location: updatedLocation,
         description: updatedDescription
       });
-      if (existing.attendees && existing.attendees.length > 0) {
-        output.plain(chalk.dim(`Guests (${existing.attendees.length}) will be emailed about the change.\n`));
-      }
+      if (printChangeNotes(existing, 'change')) output.plain('');
 
       const confirmed = await confirmAction('Save these changes?', { yes: options.yes });
       if (!confirmed) {

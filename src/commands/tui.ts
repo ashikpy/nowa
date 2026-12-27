@@ -17,7 +17,7 @@ import {
   formatHelpShortcutCheatSheet
 } from '../ui/formatters.js';
 import { promptCreateEvent, promptEditEvent } from '../ui/prompts.js';
-import { printEventPreview, printSavedEvent } from '../ui/preview.js';
+import { printChangeNotes, printEventPreview, printSavedEvent } from '../ui/preview.js';
 import { handleLocalEventCreation } from './natural.js';
 import { runSetupWizard } from './setup.js';
 import { printStatus } from './status.js';
@@ -165,7 +165,7 @@ async function createEventInteractively(calendarService: CalendarService): Promi
     return;
   }
 
-  const addMeet = await confirm({ message: 'Add a Google Meet link?', default: false });
+  const addMeet = calendarService.source !== 'mac' && (await confirm({ message: 'Add a Google Meet link?', default: false }));
 
   printEventPreview('Create Event', { ...eventData, meet: addMeet });
   const ok = await confirm({ message: 'Create this event?', default: true });
@@ -174,7 +174,7 @@ async function createEventInteractively(calendarService: CalendarService): Promi
     return;
   }
 
-  output.info('Saving event to Google Calendar...');
+  output.info('Saving event...');
   const created = await calendarService.createEvent({
     ...eventData,
     calendarId: activeCalendar,
@@ -191,6 +191,7 @@ async function editEventInteractively(calendarService: CalendarService, target: 
     return;
   }
   printEventPreview('Edit Event', updated);
+  printChangeNotes(target, 'change');
   const ok = await confirm({ message: 'Save these changes?', default: true });
   if (!ok) {
     output.info('Edit cancelled.');
@@ -224,14 +225,15 @@ const MAIN_MENU_CHOICES = [
   { name: '🚪 Exit TUI', value: 'exit' }
 ];
 
-async function loadSessionPrefs(): Promise<void> {
+/** Left out when events come from the Mac Calendar: it has no Meet links and no login. */
+const GOOGLE_ONLY_ACTIONS = ['meet', 'setup', 'login', 'logout'];
+
+async function loadSessionPrefs(isMac: boolean): Promise<void> {
   const prefs = await loadPrefs();
   if (!themeFromFlag && prefs.theme && SUPPORTED_PALETTES.some((p) => p.name === prefs.theme)) {
     activeTheme = prefs.theme;
   }
-  if (prefs.calendar) {
-    activeCalendar = prefs.calendar;
-  }
+  activeCalendar = (isMac ? prefs.macCalendar : prefs.calendar) || activeCalendar;
 }
 
 export async function startTuiSession(calendarService: CalendarService): Promise<void> {
@@ -239,7 +241,9 @@ export async function startTuiSession(calendarService: CalendarService): Promise
     throw new ValidationError('The TUI needs an interactive terminal.', 'Run `nowa --help` to see the commands you can use in scripts.');
   }
 
-  await loadSessionPrefs();
+  const isMac = calendarService.source === 'mac';
+  const menuChoices = isMac ? MAIN_MENU_CHOICES.filter((c) => !GOOGLE_ONLY_ACTIONS.includes(c.value)) : MAIN_MENU_CHOICES;
+  await loadSessionPrefs(isMac);
   let running = true;
 
   try {
@@ -306,7 +310,7 @@ export async function startTuiSession(calendarService: CalendarService): Promise
 
       action = await search({
         message: 'Select action (type to filter, Ctrl+C to exit):',
-        source: async (term) => createSearchChoices(MAIN_MENU_CHOICES, term)
+        source: async (term) => createSearchChoices(menuChoices, term)
       });
     } catch (err: any) {
       if (isSigintError(err)) {
@@ -483,12 +487,14 @@ export async function startTuiSession(calendarService: CalendarService): Promise
             break;
           }
 
-          const meetOption = await confirm({
-            message: 'Add a Google Meet link?',
-            default: false
-          });
+          const meetOption =
+            !isMac &&
+            (await confirm({
+              message: 'Add a Google Meet link?',
+              default: false
+            }));
 
-          const invitees = await promptEmails('Guest emails to invite (optional, press Enter to skip):');
+          const invitees = isMac ? [] : await promptEmails('Guest emails to invite (optional, press Enter to skip):');
           if (invitees === null) break;
 
           console.log('');
@@ -617,6 +623,7 @@ export async function startTuiSession(calendarService: CalendarService): Promise
                 createSearchChoices(
                   [
                     { name: '⬅️  Keep active calendar & Back', value: 'BACK' },
+                    ...(isMac ? [{ name: `All calendars${activeCalendar === 'primary' ? ' (active)' : ''}`, value: 'primary' }] : []),
                     ...calendars.map((c) => ({
                       name: `${c.summary}${c.primary ? ' [Primary]' : ''}${c.id === activeCalendar || (c.primary && activeCalendar === 'primary') ? ' (active)' : ''}`,
                       value: c.id
@@ -630,8 +637,8 @@ export async function startTuiSession(calendarService: CalendarService): Promise
               const chosen = calendars.find((c) => c.id === selectedCal);
               activeCalendar = chosen?.primary ? 'primary' : selectedCal;
               invalidateTodayCount();
-              await savePrefs({ calendar: activeCalendar }).catch(() => {});
-              output.success(`Active calendar set to: ${chosen?.summary || activeCalendar} (remembered for next time)`);
+              await savePrefs(isMac ? { macCalendar: activeCalendar } : { calendar: activeCalendar }).catch(() => {});
+              output.success(`Active calendar set to: ${chosen?.summary || (isMac ? 'All calendars' : activeCalendar)} (remembered for next time)`);
               await pause();
             }
           } else {

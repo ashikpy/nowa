@@ -11,6 +11,8 @@ export interface CalendarEvent {
   attendees?: string[];
   /** True for all-day events (Google stores these as dates without times). */
   allDay?: boolean;
+  /** Set by the Mac Calendar for one date of a repeating event. */
+  repeats?: boolean;
 }
 
 export interface CalendarInfo {

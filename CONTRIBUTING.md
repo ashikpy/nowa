@@ -145,7 +145,11 @@ nowa/
 │   │   ├── formatters.ts     # Colors, date headers, tables, chalk styling
 │   │   └── output.ts         # Success, error, warning log helpers
 │   ├── utils/                # Date parsing & string helpers
-│   └── index.ts              # CLI entry point (Commander setup)
+│   ├── mac/helper.ts         # Runs the Mac Calendar helper app
+│   ├── cli.ts                # Commander setup
+│   └── index.ts              # CLI entry point
+├── native/mac-helper/        # Source of the Swift app that uses the Mac's Calendar
+├── mac/                      # The built app, shipped as is
 ```
 
 ---
@@ -203,6 +207,12 @@ Before committing your code, make sure TypeScript compiles without any errors:
 # Compile TypeScript to dist/
 npm run build
 ```
+
+**Mac Calendar helper:** `mac/NowaHelper.app` is prebuilt and kept in git, so every
+release ships the same copy. Do not rebuild it unless you change
+`native/mac-helper/`: it has no paid certificate, so macOS asks every user for
+calendar access again after a rebuild. When you do change it, run
+`npm run build:mac` (needs Swift: `xcode-select --install`) and commit `mac/`.
 
 If there are any type errors, `tsc` will print the exact line number and file name to fix.
 
