@@ -1,10 +1,26 @@
-# nowa
+<h1 align="center">
+  <a href="https://nowa-silk.vercel.app"><img src="https://raw.githubusercontent.com/ashikpy/nowa/main/docs/logo.png" alt="nowa" width="600"></a>
+</h1>
 
-[![npm](https://img.shields.io/npm/v/@ashikpy/nowa)](https://www.npmjs.com/package/@ashikpy/nowa)
-[![CI](https://github.com/ashikpy/nowa/actions/workflows/ci.yml/badge.svg)](https://github.com/ashikpy/nowa/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <b>Your calendar in your terminal.</b><br>
+  Type what you mean in plain English, and nowa books it.
+</p>
 
-Your calendar in your terminal. Type what you mean in plain English, and nowa books it.
+<p align="center">
+  <a href="https://nowa-silk.vercel.app/#mac"><img src="https://img.shields.io/badge/Mac_Calendar-no_setup-black?logo=apple" alt="Mac Calendar: no setup"></a>
+  <a href="#oauth-20-configuration"><img src="https://img.shields.io/badge/Google_Calendar-supported-4285F4?logo=googlecalendar&logoColor=white" alt="Google Calendar: supported"></a>
+  <a href="https://www.npmjs.com/package/@ashikpy/nowa"><img src="https://img.shields.io/npm/v/@ashikpy/nowa?logo=npm" alt="npm version"></a>
+  <a href="https://github.com/ashikpy/nowa/actions/workflows/ci.yml"><img src="https://github.com/ashikpy/nowa/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://nowa-silk.vercel.app">Website</a> ·
+  <a href="#installation">Install</a> ·
+  <a href="#commands--usage">Commands</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
 On a Mac there is nothing to set up: nowa works with the Calendar app you already have. On Linux, or for Google Meet links and guest invites, connect Google Calendar.
 
@@ -71,6 +87,8 @@ npm link
 | Google Meet links and guest invites | No | Yes |
 
 ## Mac Calendar (no setup)
+
+<img src="https://raw.githubusercontent.com/ashikpy/nowa/main/docs/apple-calendar.png" alt="Apple Calendar app icon" width="96" align="right">
 
 On macOS 14 or newer, nowa can use your Mac's Calendar app directly,
 with every account there (iCloud, Google, Outlook). Run `nowa today` and click
