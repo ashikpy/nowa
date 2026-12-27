@@ -11,7 +11,7 @@ import { CalendarEvent } from '../types/calendar.js';
 import { parseNaturalEvent, ParsedEvent } from '../utils/nl-parser.js';
 import { output } from '../ui/output.js';
 import { confirmAction, pickEvent, promptEditEvent } from '../ui/prompts.js';
-import { printEventPreview, printSavedEvent } from '../ui/preview.js';
+import { printChangeNotes, printEventPreview, printSavedEvent } from '../ui/preview.js';
 import { formatHeaderDate, formatEventTime, formatTime, formatTime as fmtTime } from '../utils/dates.js';
 import { parseEmails } from '../utils/validation.js';
 import { ValidationError } from '../utils/errors.js';
@@ -255,9 +255,7 @@ async function handleEdit(promptText: string, soft: boolean, calendarId: string,
     output.plain(chalk.bold(target.title));
     output.plain(`From: ${formatHeaderDate(target.start)} · ${formatEventTime(target)}`);
     output.plain(`To:   ${formatHeaderDate(start)} · ${fmtTime(start)} – ${formatTime(end)}`);
-    if (target.attendees && target.attendees.length > 0) {
-      output.plain(chalk.dim(`Guests (${target.attendees.length}) will be emailed about the change.`));
-    }
+    printChangeNotes(target, 'change');
     output.plain('');
 
     const confirmed = await confirmAction('Reschedule this event?', { yes: options.yes });
@@ -334,6 +332,7 @@ async function processAndCreateParsedEvent(
 
   const { createMeetLink, attendees: flagAttendees } = collectAttendees(options);
   const attendees = parseEmails([...flagAttendees, ...(parsedEvent.emails || [])]);
+  if (createMeetLink || attendees.length > 0) calendarService.assertCanInvite?.();
 
   if (parsedEvent.timeGuessed) {
     output.warning(`No date or time found in your request, so it is set for ${formatHeaderDate(start)} at ${formatTime(start)}.`);

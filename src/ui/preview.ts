@@ -38,13 +38,27 @@ export function printEventPreview(heading: string, e: EventPreview): void {
   output.plain('');
 }
 
-/** Prints the event as saved by Google, including its ID for later edit/delete. */
+/** Says who else, or which dates, a change affects. Returns true if it printed something. */
+export function printChangeNotes(event: CalendarEvent, action: 'change' | 'delete'): boolean {
+  const notes: string[] = [];
+  if (event.attendees && event.attendees.length > 0) {
+    notes.push(
+      `Guests (${event.attendees.length}) will ${action === 'delete' ? 'get a cancellation email' : 'be emailed about the change'}.`
+    );
+  }
+  if (event.repeats) notes.push(`This event repeats. Only this date will be ${action === 'delete' ? 'deleted' : 'changed'}.`);
+  for (const note of notes) output.plain(chalk.dim(note));
+  return notes.length > 0;
+}
+
+/** Prints the event as saved, including its ID for later edit/delete. */
 export function printSavedEvent(message: string, created: CalendarEvent): void {
   output.plain('');
   output.success(message);
   output.plain('');
   output.plain(`${chalk.bold(created.title)} ${chalk.dim(`(id: ${created.id})`)}`);
   output.plain(whenLine(created));
+  if (created.calendarName) output.plain(`Calendar · ${created.calendarName}`);
   if (created.meetLink) {
     output.plain(`Google Meet · ${chalk.cyan(created.meetLink)}`);
   }

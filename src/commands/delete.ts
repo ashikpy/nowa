@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { CalendarService } from '../services/calendar.service.js';
 import { CalendarEvent } from '../types/calendar.js';
 import { output } from '../ui/output.js';
+import { printChangeNotes } from '../ui/preview.js';
 import { confirmAction } from '../ui/prompts.js';
 import { formatHeaderDate, formatEventTime } from '../utils/dates.js';
 import { resolveCalendarId, resolveEvent } from '../utils/resolve.js';
@@ -19,9 +20,7 @@ export async function confirmAndDeleteEvent(
   output.plain(`${formatHeaderDate(event.start)} · ${formatEventTime(event)}`);
   output.plain(chalk.dim(`id: ${event.id}`));
   output.plain('');
-  if (event.attendees && event.attendees.length > 0) {
-    output.plain(chalk.dim(`Guests (${event.attendees.length}) will get a cancellation email.`));
-  }
+  printChangeNotes(event, 'delete');
   output.warning('This action cannot be undone.');
   output.plain('');
 

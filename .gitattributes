@@ -1,0 +1,3 @@
+# Changing a single byte, even a line ending, breaks the app's signature
+mac/NowaHelper.app/** -text
+native/mac-helper/** text eol=lf

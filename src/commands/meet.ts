@@ -27,6 +27,7 @@ export async function createMeetEvent(
     yes?: boolean;
   }
 ): Promise<CalendarEvent | null> {
+  calendarService.assertCanInvite?.();
   const window = input.start && input.end ? { start: input.start, end: input.end } : instantMeetingWindow();
   const title = validateTitle(
     input.title || (input.attendees.length > 0 ? `Google Meet with ${input.attendees.join(', ')}` : 'Google Meet')

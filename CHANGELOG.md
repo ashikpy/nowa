@@ -4,6 +4,17 @@ All notable changes to nowa are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and nowa uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-27
+
+### Added
+
+- On macOS 14 or newer, nowa works straight with the Mac's Calendar app, with no
+  Google setup: click Allow Full Access once. You can see, add, edit and delete
+  events in every account there (iCloud, Google, Outlook). Meet links and guest
+  invites still need Google.
+- `nowa source mac` and `nowa source google` choose where events come from.
+  People who already set up Google stay on Google.
+
 ## [2.0.1] - 2026-12-18
 
 ### Fixed

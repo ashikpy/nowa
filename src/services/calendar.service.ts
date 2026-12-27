@@ -7,6 +7,11 @@ import {
 } from '../types/calendar.js';
 
 export interface CalendarService {
+  /** Where events come from; Google when not set. */
+  readonly source?: 'google' | 'mac';
+  /** Throws when this source has no Meet links or guest invites. Call it before asking for confirmation. */
+  assertCanInvite?(): void;
+
   login(): Promise<void>;
   logout(): Promise<void>;
   isAuthenticated(): Promise<boolean>;

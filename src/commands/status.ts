@@ -4,12 +4,26 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import chalk from 'chalk';
 import { CalendarService } from '../services/calendar.service.js';
+import { MacCalendarService } from '../services/mac-calendar.service.js';
 import { output } from '../ui/output.js';
 import { AuthenticationError } from '../utils/errors.js';
 
 /** Prints configuration and connection health. Verifies the login with a real API call. */
 export async function printStatus(calendarService: CalendarService): Promise<void> {
   output.plain('\n' + chalk.bold('nowa status\n'));
+
+  if (calendarService instanceof MacCalendarService) {
+    const permission = await calendarService.permission();
+    const access =
+      permission === 'allowed'
+        ? chalk.green('✔ Allowed')
+        : permission === 'not-asked'
+          ? chalk.yellow('Not asked yet (run `nowa today`)')
+          : chalk.red('✖ Not allowed (System Settings > Privacy & Security > Calendars)');
+    output.plain(`${chalk.bold('1. Events from:')}      Mac Calendar`);
+    output.plain(`${chalk.bold('2. Calendar access:')}  ${access}\n`);
+    return;
+  }
 
   const configDir = path.join(os.homedir(), '.config', 'nowa');
   const legacyConfigDir = path.join(os.homedir(), '.config', 'gcal');
