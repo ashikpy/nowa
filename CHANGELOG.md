@@ -4,6 +4,14 @@ All notable changes to nowa are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and nowa uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.1] - 2026-12-28
+
+### Fixed
+
+- `nowa login` now says what to do when Google shows "Access blocked": click
+  Publish app in your Google Cloud project. `nowa setup` marks that step as
+  required.
+
 ## [2.1.0] - 2026-12-27
 
 ### Added

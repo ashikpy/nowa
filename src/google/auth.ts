@@ -18,6 +18,12 @@ async function newOAuth2Client(clientId: string, clientSecret: string, redirectU
 
 const SCOPES = ['https://www.googleapis.com/auth/calendar'];
 
+// Google shows "Access blocked" on its own page and does not redirect back,
+// so nowa cannot detect it and has to print the fix up front.
+const ACCESS_BLOCKED_HINT =
+  'If Google says "Access blocked", your Google Cloud app is still in Testing mode.\n' +
+  'Open https://console.cloud.google.com/auth/audience, select your project and click "Publish app".';
+
 export interface AuthConfig {
   clientId?: string;
   clientSecret?: string;
@@ -138,7 +144,7 @@ export class GoogleAuthManager {
         finish(
           new AuthenticationError(
             'Login timed out: Google sign-in was not completed within 5 minutes.',
-            'Run `nowa login` again and finish signing in within 5 minutes.'
+            `${ACCESS_BLOCKED_HINT}\nThen run \`nowa login\` again and finish signing in within 5 minutes.`
           )
         );
       }, LOGIN_TIMEOUT_MS);
@@ -160,7 +166,7 @@ export class GoogleAuthManager {
             res.end(`<h1>Authentication Failed</h1><p>Error: ${escapeHtml(error)}</p><p>Return to your terminal.</p>`);
             const hint =
               error === 'access_denied'
-                ? 'Sign-in was cancelled, or your Google account is not on the OAuth app\'s "Test users" list.\nAdd it in Google Cloud Console > OAuth consent screen > Test users, then run `nowa login` again.'
+                ? `Sign-in was cancelled or blocked.\n${ACCESS_BLOCKED_HINT}\nThen run \`nowa login\` again.`
                 : 'Run `nowa login` to try again.';
             finish(new AuthenticationError(`Google sign-in failed: ${error}`, hint));
             return;
@@ -217,6 +223,7 @@ export class GoogleAuthManager {
 
         output.info('Opening browser for Google Authentication...');
         output.plain(`If your browser does not open automatically, visit this URL:\n${authUrl}\n`);
+        output.plain(`${ACCESS_BLOCKED_HINT}\n`);
         output.plain('Waiting for you to finish signing in (times out after 5 minutes, Ctrl+C to cancel)...');
 
         try {
